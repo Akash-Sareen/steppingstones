@@ -1,0 +1,6 @@
+# Used by the Supabase CLI. Run `supabase link --project-ref <ref>` to connect it to your project.
+project_id = "steppingstones"
+
+[functions.send-push]
+# The cron job proves who it is with the x-cron-secret header instead of a user token.
+verify_jwt = false

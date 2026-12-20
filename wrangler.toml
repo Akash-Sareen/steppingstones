@@ -1,0 +1,8 @@
+# Cloudflare Workers static assets: free, unlimited requests for static files.
+name = "steppingstones"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+# Any address that is not a file opens the app, so deep links work.
+not_found_handling = "single-page-application"

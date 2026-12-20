@@ -1,0 +1,38 @@
+name: Weekly encrypted backup
+# The free Supabase plan has no automatic backups. This keeps the last 90 days as workflow artifacts.
+on:
+  schedule:
+    - cron: '41 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install a PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common gnupg
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - name: Dump app data and sign-in identities
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          pg_dump "$DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=public --table=auth.users --table=auth.identities \
+            --file=steppingstones.dump
+      - name: Encrypt
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" \
+              --symmetric --cipher-algo AES256 --output "steppingstones-$(date +%F).dump.gpg" steppingstones.dump
+          rm steppingstones.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: steppingstones-*.dump.gpg
+          retention-days: 90
