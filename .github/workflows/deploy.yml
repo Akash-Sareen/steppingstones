@@ -42,7 +42,7 @@ jobs:
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
           supabase db push --remote="$SUPABASE_DB_URL" --yes
-          supabase functions deploy send-push --no-verify-jwt
+          supabase functions deploy send-push --no-verify-jwt --yes
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Deploy the app to Cloudflare
