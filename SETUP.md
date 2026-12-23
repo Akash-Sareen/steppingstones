@@ -100,7 +100,7 @@ supabase functions deploy send-push --no-verify-jwt
    - `SUPABASE_DB_URL` (for backups: Supabase, **Connect**, **Session pooler** URI, with your password filled in)
    - `BACKUP_PASSPHRASE`
 
-5. Run **Actions, Test and deploy**. When it finishes, Cloudflare gives the app an address like `https://steppingstones.YOUR-NAME.workers.dev`. Put that address into Google Cloud (step 2.3) and Supabase URL Configuration (step 2.6) if you had not yet.
+5. Run **Actions, Test and deploy**. When it finishes, Cloudflare gives the app an address like `https://app.YOUR-SUBDOMAIN.workers.dev`. Put that address into Google Cloud (step 2.3) and Supabase URL Configuration (step 2.6) if you had not yet.
 
 ## 6. Turn on the schedules
 

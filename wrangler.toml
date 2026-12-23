@@ -1,5 +1,5 @@
 # Cloudflare Workers static assets: free, unlimited requests for static files.
-name = "steppingstones"
+name = "app"
 compatibility_date = "2026-12-01"
 
 [assets]
