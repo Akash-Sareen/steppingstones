@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { StoneIcon } from '../components/StoneIcon'
-import { addDays, formatDay } from '../lib/dates'
-import { amount, EX, shortAmount } from '../lib/exercises'
+import { CloseIcon, Dropdown, MinusIcon, PlusIcon, Sheet } from '../components/ui'
+import { addDays } from '../lib/dates'
+import { amount, EX, plusLabel, total } from '../lib/exercises'
 import { EXERCISE_IDS, type ExerciseId, type SetRow } from '../types'
 import { useApp } from '../store'
 
 export function Today() {
-  const { status, today, sets, setsFor, logSet, removeSet, lastValue, showToast, streak } = useApp()
+  const { status, today, setsFor, logSet, removeSet, lastValue, showToast, streak } = useApp()
   const [open, setOpen] = useState<ExerciseId | null>(null)
   const [day, setDay] = useState(today)
   const [repeat, setRepeat] = useState(false)
@@ -15,69 +16,56 @@ export function Today() {
 
   const yesterday = addDays(today, -1)
   const yestSets = setsFor(yesterday)
-  const daySets = setsFor(day)
-  const loggedToday = setsFor(today).length > 0
+  const todaySets = setsFor(today)
 
   async function quick(ex: ExerciseId) {
     const v = lastValue(ex)
     const r = await logSet(ex, v, today)
     if (!r.ok) return showToast(r.error ?? 'Could not save')
     try { navigator.vibrate?.(12) } catch { /* not supported */ }
-    showToast(`${EX[ex].name}: ${amount(ex, v)} added`, () => void removeSet(r.id!))
-  }
-
-  if (repeat) return <RepeatSheet from={yestSets} onClose={() => setRepeat(false)} />
-  if (open) {
-    return (
-      <LogSheet
-        ex={open}
-        day={day}
-        setDay={setDay}
-        canYesterday={status.yesterday_open}
-        today={today}
-        daySets={daySets.filter((s) => s.exercise === open)}
-        onClose={() => setOpen(null)}
-      />
-    )
+    showToast(`${EX[ex].name}, ${amount(ex, v)} added`, () => void removeSet(r.id!))
   }
 
   return (
     <>
-      <h2>{formatDay(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-      {status.streak.yesterday_rescue && (
-        <div className="banner" role="status">
-          <b>Yesterday is still open until noon.</b> Log it to keep your streak.
-          <button className="pill" style={{ marginLeft: 8, minHeight: 36 }} onClick={() => { setDay(yesterday); setOpen('walk') }}>Log yesterday</button>
-        </div>
-      )}
-      {status.streak.paused_today && !loggedToday && (
-        <div className="banner" role="status">Resting today. Your streak is held and a gem is set aside. Logging anyway brings the gem back.</div>
-      )}
-      <div className="tiles">
+      <div className="streak">
+        <h1>{streak}</h1>
+        <p>day streak</p>
+      </div>
+
+      <div className="rows">
+        {status.streak.yesterday_rescue ? (
+          <p className="banner" role="status">
+            <span>Yesterday is still open until noon.</span>
+            <button onClick={() => { setDay(yesterday); setOpen('walk') }}>Log it</button>
+          </p>
+        ) : status.streak.paused_today && !todaySets.length ? (
+          <p className="banner" role="status"><span>Resting today. A gem holds your streak.</span></p>
+        ) : null}
         {EXERCISE_IDS.map((id) => {
-          const mine = daySets.filter((s) => s.exercise === id)
-          const total = mine.reduce((a, s) => a + s.value, 0)
+          const sum = todaySets.filter((s) => s.exercise === id).reduce((a, s) => a + s.value, 0)
           const last = lastValue(id)
           return (
-            <div className="tile" key={id} style={{ ['--c' as string]: EX[id].color }}>
-              <button onClick={() => { setDay(today); setOpen(id) }} aria-label={`Log ${EX[id].name}`}>
-                <StoneIcon kind={id} />
-                <div>
-                  <b>{EX[id].name}</b>
-                  <span>{total ? `${amount(id, total)}${id === 'walk' ? '' : `, ${mine.length} set${mine.length > 1 ? 's' : ''}`}` : 'Not yet'}</span>
-                </div>
+            <div className="line" key={id}>
+              <button className="open" onClick={() => { setDay(today); setOpen(id) }} aria-label={`Log ${EX[id].name}`}>
+                <StoneIcon kind={id} width={34} height={20} />
+                <b>{EX[id].name}</b>
+                <span>{sum ? total(id, sum) : ''}</span>
               </button>
-              <button className="q" onClick={() => quick(id)} aria-label={`Add ${amount(id, last)} of ${EX[id].name}`}>
-                +{shortAmount(id, last)}
-              </button>
+              <button className="pill" onClick={() => void quick(id)} aria-label={`Add ${amount(id, last)} of ${EX[id].name}`}>{plusLabel(id, last)}</button>
             </div>
           )
         })}
+        <div className="repeat">
+          {!todaySets.length && yestSets.length > 0 && <button onClick={() => setRepeat(true)}>Repeat yesterday</button>}
+        </div>
       </div>
-      <button className="wide" style={{ marginTop: 12 }} disabled={yestSets.length === 0 || loggedToday} onClick={() => setRepeat(true)}>
-        Repeat yesterday
-      </button>
-      {!loggedToday && streak > 0 && <p className="muted small" style={{ marginTop: 12 }}>One set of anything keeps your {streak}-day streak going.</p>}
+
+      {open && (
+        <LogSheet ex={open} day={day} setDay={setDay} canYesterday={status.yesterday_open} today={today}
+          daySets={setsFor(day).filter((s) => s.exercise === open)} onClose={() => setOpen(null)} />
+      )}
+      {repeat && <RepeatSheet from={yestSets} onClose={() => setRepeat(false)} />}
     </>
   )
 }
@@ -104,10 +92,10 @@ function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
 
   useEffect(() => {
     if (!timer) return
-    t0.current = Date.now() - (Number.isFinite(val) ? val * 1000 : 0)
+    t0.current = Date.now()
     const i = setInterval(() => setText(String(Math.round((Date.now() - t0.current) / 1000))), 250)
     return () => clearInterval(i)
-  }, [timer]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timer])
 
   const bump = (d: number) => { setTimer(false); setText(String(+Math.max(0, Math.min(max, (Number.isFinite(val) ? val : 0) + d)).toFixed(1))) }
 
@@ -116,23 +104,19 @@ function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
     const r = await logSet(ex, val, day)
     if (!r.ok) return showToast(r.error ?? 'Could not save')
     try { navigator.vibrate?.(12) } catch { /* not supported */ }
-    showToast(`${e.name}: ${amount(ex, val)} added`, () => void removeSet(r.id!))
+    showToast(`${e.name}, ${amount(ex, val)} added${day === today ? '' : ' to yesterday'}`, () => void removeSet(r.id!))
+    onClose()
+  }
+
+  async function remove(s: SetRow) {
+    if (!(await removeSet(s.id))) return
+    showToast(`${e.name}, ${amount(ex, s.value)} removed`, () => void logSet(ex, s.value, s.local_date))
   }
 
   return (
-    <>
-      <div className="row sp">
-        <h2 style={{ margin: 0 }}>{e.name}</h2>
-        <button className="pill" onClick={() => { setTimer(false); onClose() }}>Done</button>
-      </div>
-      {canYesterday && (
-        <div className="chips s" role="group" aria-label="Day">
-          <button aria-pressed={day === today} onClick={() => setDay(today)}>Today</button>
-          <button aria-pressed={day !== today} onClick={() => setDay(addDays(today, -1))}>Yesterday</button>
-        </div>
-      )}
+    <Sheet title={e.name} onClose={onClose}>
       <div className="step">
-        <button onClick={() => bump(-e.inc)} aria-label="Less">&minus;</button>
+        <button onClick={() => bump(-e.inc)} aria-label="Less"><MinusIcon /></button>
         <input
           value={text}
           onChange={(ev) => { setTimer(false); setText(ev.target.value) }}
@@ -140,26 +124,29 @@ function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
           aria-label={`${e.name} in ${e.unitLabel}`}
           onKeyDown={(ev) => { if (ev.key === 'Enter') void save() }}
         />
-        <button onClick={() => bump(e.inc)} aria-label="More">+</button>
+        <button onClick={() => bump(e.inc)} aria-label="More"><PlusIcon /></button>
       </div>
-      <p className="muted" style={{ textAlign: 'center', marginTop: -4 }}>
-        {ex === 'plank' ? (Number.isFinite(val) && val > 0 ? `${amount(ex, val)}. Type seconds or m:ss.` : 'seconds, or type m:ss') : e.unitLabel}
-      </p>
-      <div className="chips">
-        {e.chips.map((c) => <button key={c} onClick={() => bump(c)}>+{c}</button>)}
-        {ex === 'plank' && <button aria-pressed={timer} onClick={() => { if (timer) setTimer(false); else { setText('0'); setTimer(true) } }}>{timer ? 'Stop' : 'Start timer'}</button>}
+      <p className="unit">{ex === 'plank' ? (Number.isFinite(val) && val >= 60 ? `seconds (${amount(ex, val)})` : 'seconds, or type m:ss') : e.unitLabel}</p>
+      <button className="wide main" onClick={() => void save()}>{ex === 'walk' ? 'Add walk' : 'Add set'}</button>
+      <div className="logbar">
+        {canYesterday ? (
+          <Dropdown label="Day" value={day === today ? 'today' : 'yesterday'} options={[{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }]}
+            onChange={(v) => setDay(v === 'today' ? today : addDays(today, -1))} />
+        ) : <span>Today</span>}
+        {ex === 'plank' && (
+          <button className="text" onClick={() => { if (!timer) setText('0'); setTimer(!timer) }}>{timer ? 'Stop timer' : 'Start timer'}</button>
+        )}
       </div>
-      <button className="wide main" onClick={save}>{ex === 'walk' ? 'Add walk' : 'Add set'}</button>
-      {daySets.length ? (
-        <div className="chips s" aria-label="Sets logged">
+      {daySets.length > 0 && (
+        <div className="logged" role="group" aria-label="Logged. Tap to remove.">
           {daySets.map((s) => (
-            <button key={s.id} onClick={() => void removeSet(s.id)} aria-label={`Remove ${amount(ex, s.value)}`}>{amount(ex, s.value)} &times;</button>
+            <button key={s.id} onClick={() => void remove(s)} aria-label={`Remove ${amount(ex, s.value)}`}>
+              <span>{amount(ex, s.value)}</span><CloseIcon size={10} />
+            </button>
           ))}
         </div>
-      ) : (
-        <p className="muted" style={{ marginTop: 12 }}>Last time: {amount(ex, lastValue(ex))}</p>
       )}
-    </>
+    </Sheet>
   )
 }
 
@@ -184,27 +171,22 @@ function RepeatSheet({ from, onClose }: { from: SetRow[]; onClose: () => void })
   }
 
   return (
-    <>
-      <div className="row sp">
-        <h2 style={{ margin: 0 }}>Repeat yesterday</h2>
-        <button className="pill" onClick={onClose}>Cancel</button>
-      </div>
-      <p className="muted" style={{ margin: '8px 0' }}>Change anything you like, then save.</p>
+    <Sheet title="Repeat yesterday" onClose={onClose}>
+      <p className="muted">Change anything you like, then save.</p>
       {rows.map((r, i) => (
-        <div className="row sp" key={r.key} style={{ borderTop: '1px solid var(--line)', minHeight: 56 }}>
-          <span className="row"><StoneIcon kind={r.ex} /> {EX[r.ex].name}</span>
-          <span className="row">
-            <input
-              type="text" inputMode="decimal" style={{ width: 84, textAlign: 'right' }} value={r.text}
-              onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-              aria-label={`${EX[r.ex].name} ${EX[r.ex].unitLabel}`}
-            />
-            <span className="muted small" style={{ width: 44 }}>{EX[r.ex].unitLabel === 'seconds' ? 'sec' : EX[r.ex].unitLabel}</span>
-            <button aria-label="Remove" onClick={() => setRows(rows.filter((_, j) => j !== i))}>&times;</button>
-          </span>
+        <div className="item" key={r.key}>
+          <StoneIcon kind={r.ex} width={34} height={20} />
+          <span className="grow">{EX[r.ex].name}</span>
+          <input
+            className="field num" type="text" inputMode="decimal" value={r.text}
+            onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
+            aria-label={`${EX[r.ex].name} ${EX[r.ex].unitLabel}`}
+          />
+          <span className="muted unitname">{EX[r.ex].unitLabel === 'seconds' ? 'sec' : EX[r.ex].unitLabel}</span>
+          <button className="icon" aria-label={`Leave out ${EX[r.ex].name}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><CloseIcon size={12} /></button>
         </div>
       ))}
-      <button className="wide main" style={{ marginTop: 14 }} disabled={busy || rows.length === 0} onClick={saveAll}>Save {rows.length} set{rows.length === 1 ? '' : 's'}</button>
-    </>
+      <button className="wide main" disabled={busy || rows.length === 0} onClick={() => void saveAll()}>Save {rows.length} set{rows.length === 1 ? '' : 's'}</button>
+    </Sheet>
   )
 }

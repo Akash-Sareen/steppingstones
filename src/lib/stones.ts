@@ -42,7 +42,7 @@ export function pilesFromBoard(b: Board): PileSpec[] {
   return b.people.map((p) => ({
     key: p.user_id,
     name: p.me ? 'You' : p.display_name.split(' ')[0],
-    sub: `${Math.round(p.points)} pts`,
+    sub: '',
     stones: p.days
       .filter((d) => d.points > 0)
       .map((d) => ({ id: 200 + hash(p.user_id) + diffDays(d.date, b.week_start), kind: d.top ?? 'grey', points: d.points })),

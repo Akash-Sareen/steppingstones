@@ -39,3 +39,15 @@ export function shortAmount(id: ExerciseId, v: number): string {
 }
 
 export const exerciseInfo = (list: ExerciseInfo[], id: ExerciseId) => list.find((e) => e.id === id)
+
+/** A day's total on the Today list. Rep counts need no unit next to the exercise name. */
+export function total(id: ExerciseId, v: number): string {
+  return id === 'pushups' || id === 'squats' ? String(Math.round(v)) : amount(id, v)
+}
+
+/** The quick-add button, short enough for a small pill. */
+export function plusLabel(id: ExerciseId, v: number): string {
+  if (id !== 'plank') return '+' + total(id, v)
+  const s = Math.round(v)
+  return s < 60 ? `+${s} sec` : s % 60 ? `+${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `+${s / 60} min`
+}

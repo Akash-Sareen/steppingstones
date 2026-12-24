@@ -132,7 +132,7 @@ export function ProfileSetup({ onDone }: { onDone: () => void }) {
       </label>
       <label>
         <b>When do you usually work out?</b> <span className="muted">(optional)</span>
-        <div className="muted small">Reminders arrive at this time. Without it they come at 18:00. Change it any time in Me.</div>
+        <div className="muted small">Reminders arrive at this time. Without it they come at 18:00. Change it any time from the menu, under Reminders.</div>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
       </label>
       <label>
@@ -177,7 +177,7 @@ export function PushStep({ onDone }: { onDone: () => void }) {
             try {
               const r = await enablePush(api)
               if (r === 'ok') { await refresh(); onDone() }
-              else setErr(r === 'denied' ? 'No problem. You can turn reminders on later in Me.' : 'Reminders are not available on this device.')
+              else setErr(r === 'denied' ? 'No problem. You can turn reminders on later from the menu, under Reminders.' : 'Reminders are not available on this device.')
             } catch (e) { setErr((e as Error).message) }
           }}
         >

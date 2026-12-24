@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-With no `.env.local`, the app starts in **demo mode**: sample history, three sample friends, everything saved on your own device only. In Me, "Skip to tomorrow" moves the demo clock forward so you can watch streaks, gems and the topple.
+With no `.env.local`, the app starts in **demo mode**: sample history, three sample friends, everything saved on your own device only. In the menu, under Data and account, "Skip to tomorrow" moves the demo clock forward so you can watch streaks, gems and the topple.
 
 ## Run it for real
 
@@ -43,7 +43,7 @@ Follow [SETUP.md](SETUP.md). It covers creating the Supabase, Google Cloud, Clou
 src/                app code (React, TypeScript)
   lib/              rules copy for demo, API wrappers, offline queue, push helpers
   components/       cairn3d.ts (the 3D engine), scene host, small pieces
-  screens/          Onboarding, Today, Friends, Progress, Me
+  screens/          Onboarding, Today, Friends, Progress, Menu
 public/             service worker, manifest, icons, security headers
 supabase/
   migrations/       schema, rules, social, notifications, account, content

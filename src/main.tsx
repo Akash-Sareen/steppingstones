@@ -4,8 +4,10 @@ import './styles.css'
 import { App } from './App'
 import { Provider } from './store'
 import { watchInstallPrompt } from './lib/push'
+import { initTheme } from './lib/theme'
 
 watchInstallPrompt()
+initTheme()
 
 // A friend's invite link: keep the code until sign-up is done.
 try {

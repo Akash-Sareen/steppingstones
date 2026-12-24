@@ -12,7 +12,7 @@ import type { SceneEvent } from './components/cairn3d'
 const CACHE = 'ss-status-cache'
 
 export interface Toast { id: number; text: string; undo?: () => void }
-export type Tab = 'today' | 'friends' | 'progress' | 'me'
+export type Tab = 'today' | 'friends' | 'progress'
 
 interface Ctx {
   session: SessionInfo | null | undefined
@@ -37,7 +37,7 @@ interface Ctx {
   loadBoard: (weekStart?: string) => Promise<void>
   signup: (name: string, avatar: string | null, tz: string) => Promise<void>
   logSet: (ex: ExerciseId, value: number, date?: string) => Promise<{ ok: boolean; id?: string; error?: string }>
-  removeSet: (id: string) => Promise<void>
+  removeSet: (id: string) => Promise<boolean>
   lastValue: (ex: ExerciseId) => number
   setsFor: (date: string) => SetRow[]
 }
@@ -230,14 +230,16 @@ export function Provider({ children }: { children: ReactNode }) {
       await dequeue(id)
       setPending((l) => l.filter((x) => x.id !== id))
       fire('set')
-      return
+      return true
     }
     try {
       await api.deleteSet(id)
       await refresh()
       fire('set')
+      return true
     } catch (e) {
       showToast(isNetworkError(e) ? 'You are offline. Reconnect to change a saved set.' : (e as Error).message)
+      return false
     }
   }, [pending, refresh, fire, showToast])
 

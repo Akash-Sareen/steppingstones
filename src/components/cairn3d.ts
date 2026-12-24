@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { EX, GREY } from '../lib/exercises'
 import type { ExerciseId } from '../types'
+import type { SceneLight } from '../lib/theme'
 
 export type StoneKind = ExerciseId | 'gem' | 'grey'
 export interface StoneSpec {
@@ -20,7 +21,6 @@ export interface PileSpec { key: string; name: string; sub: string; stones: Ston
 export type SceneData =
   | { mode: 'today'; stones: StoneSpec[] }
   | { mode: 'friends'; piles: PileSpec[] }
-  | { mode: 'me'; gems: number }
 export type SceneEvent = 'drop' | 'grow' | 'fall' | 'set' | 'tab'
 
 interface Opts {
@@ -66,6 +66,7 @@ export class Cairn3D {
   private raf = 0
   private lt = 0
   private dark = false
+  private framing: [number, number, number, number] | null = null
   private mode: SceneData['mode'] = 'today'
   private disposed = false
   private lastData: SceneData | null = null
@@ -83,7 +84,8 @@ export class Cairn3D {
     const sun = this.sun
     sun.position.set(-6, 6.2, 4.6)
     sun.castShadow = true
-    sun.shadow.mapSize.set(1024, 1024)
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.radius = 5
     Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 6.5, bottom: -3, near: 1, far: 22 })
     sun.shadow.bias = -0.0006
     sun.shadow.normalBias = 0.02
@@ -102,7 +104,8 @@ export class Cairn3D {
     }
     this.env = new THREE.PMREMGenerator(rn).fromScene(es, 0.03).texture
 
-    this.ground = new THREE.Mesh(new THREE.SphereGeometry(16, 96, 48, 0, 6.2832, 0, 0.6), this.rock('#6d3d55', 3, false, 0))
+    // the ground is unseen: it only catches the shadow, so the page colour shows through
+    this.ground = new THREE.Mesh(new THREE.SphereGeometry(16, 96, 48, 0, 6.2832, 0, 0.6), new THREE.ShadowMaterial())
     this.ground.scale.y = 0.5
     this.ground.position.y = -8
     this.ground.receiveShadow = true
@@ -136,7 +139,7 @@ export class Cairn3D {
   }
 
   // ------------------------------------------------------------- materials
-  private rock(color: string, seed: number, vein: boolean, sp = 1) {
+  private rock(color: string, seed: number, vein: boolean) {
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.84 })
     m.onBeforeCompile = (s: any) => {
       s.uniforms.uS = { value: seed }
@@ -145,12 +148,12 @@ export class Cairn3D {
         .replace('#include <common>', '#include <common>\nuniform float uS;' + NOISE)
         .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 q=vO+uS*3.7;float br=n3(q*2.1)*.6+n3(q*5.)*.4;float sp=n3(q*42.);float fl=n3(q*23.+9.);
-  diffuseColor.rgb*=.74+.5*br;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.9,.86),smoothstep(.8,.92,sp)*${sp ? '.5' : '0.'});diffuseColor.rgb*=1.-smoothstep(.76,.9,fl)*${sp ? '.4' : '.1'};
+  diffuseColor.rgb*=.74+.5*br;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.9,.86),smoothstep(.8,.92,sp)*.5);diffuseColor.rgb*=1.-smoothstep(.76,.9,fl)*.4;
   ${vein ? 'float vv=abs(vO.y*1.3+vO.x*.34+(n3(q*2.6)-.5)*.34-.02);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.9,.84),smoothstep(.034,.012,vv)*.8);' : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   float hb=n3(q*9.)*.02+n3(q*30.)*.006;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hb)*r1+dFdy(hb)*r2);normal=normalize(abs(dt)*normal-gr*.9);`)
     }
-    m.customProgramCacheKey = () => 'rock' + vein + sp
+    m.customProgramCacheKey = () => 'rock' + vein
     return m
   }
 
@@ -294,6 +297,8 @@ export class Cairn3D {
     if (!W || !H) return
     if (this.size.w !== W || this.size.h !== H) {
       this.size = { w: W, h: H }
+      // keep the whole pile in view when the space around it changes
+      if (this.framing && !this.tw.length) this.vw = this.fit(...this.framing)
       this.rn.setSize(W, H, false)
       this.cam.aspect = W / H
       this.cam.updateProjectionMatrix()
@@ -314,13 +319,14 @@ export class Cairn3D {
     }
   }
 
-  private mood() {
-    const d = this.dark
-    this.sun.color.set(d ? 0xe6e2ff : 0xffe3bd); this.sun.intensity = d ? 3 : 4.2
-    this.hemi.color.set(d ? 0xa79cc9 : 0xffd9c4); this.hemi.groundColor.set(d ? 0x1a1038 : 0x8a4660); this.hemi.intensity = d ? 1.7 : 1.9
-    this.rim.color.set(d ? 0x8f7bff : 0xff9d7a); this.rim.intensity = d ? 2.2 : 2
-    ;(this.ground.material as THREE.MeshStandardMaterial).color.set(d ? 0x33265a : 0x6f4560)
-    this.rn.toneMappingExposure = d ? 1 : 0.95
+  private mood(t: SceneLight) {
+    this.dark = t.dark
+    this.sun.color.set(t.sun); this.sun.intensity = t.sunI
+    this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemiI
+    this.rim.color.set(t.rim); this.rim.intensity = t.rimI
+    const g = this.ground.material as THREE.ShadowMaterial
+    g.color.set(t.shadow); g.opacity = t.shadowO
+    this.rn.toneMappingExposure = t.exposure
   }
 
   private clear() {
@@ -335,9 +341,11 @@ export class Cairn3D {
     return { d: Math.max(h / 2 / t, wd / 2 / t / a), x, y }
   }
 
-  private view(n: { d: number; x: number; y: number }, anim: boolean) {
+  private view(framing: [number, number, number, number], anim: boolean) {
+    this.framing = framing
+    const n = this.fit(...framing)
     const o = { ...this.vw }
-    if (!anim) { this.vw = { ...n }; return }
+    if (!anim) { this.vw = n; return }
     this.tween(0.6, (u) => { u = 1 - Math.pow(1 - u, 3); this.vw = { d: o.d + (n.d - o.d) * u, x: o.x + (n.x - o.x) * u, y: o.y + (n.y - o.y) * u } })
   }
 
@@ -350,15 +358,15 @@ export class Cairn3D {
   }
 
   // ------------------------------------------------------------- public
-  set(data: SceneData, ev: SceneEvent = 'set', dark = this.dark) {
+  set(data: SceneData, ev: SceneEvent, light: SceneLight) {
     if (this.disposed) return
-    this.dark = dark
-    this.mood()
+    this.mood(light)
     if (ev === 'fall') { this.topple(); return }
     this.lastData = data
     const old = new Map(this.items.map((m) => [m.userData.spec.id as number, m.position.y]))
     this.tw = []
     this.clear()
+    if (this.mode !== data.mode && data.mode === 'today') this.az = -0.32
     this.mode = data.mode
 
     if (data.mode === 'today') {
@@ -381,8 +389,8 @@ export class Cairn3D {
       })
       const tp = st.length ? st[st.length - 1].y + st[st.length - 1].f.h : 0.4
       const h = Math.max(3.2, tp + 1.25)
-      this.view(this.fit(h, 3.9, 0.72, h / 2 - 0.62), ev !== 'tab' && ev !== 'set')
-    } else if (data.mode === 'friends') {
+      this.view([h, 3.9, 0.72, h / 2 - 0.62], ev !== 'tab' && ev !== 'set')
+    } else {
       const n = data.piles.length
       let mx = 0
       data.piles.forEach((p, i) => {
@@ -394,31 +402,11 @@ export class Cairn3D {
         const e = document.createElement('div')
         e.className = 'lab'
         e.textContent = p.name
-        e.append(document.createElement('br'), p.sub)
         this.labelsEl.append(e)
         this.labs.push({ e, p: new THREE.Vector3(ox, y + 0.06, 0) })
       })
       this.az = 0
-      this.view(this.fit(mx + 1.5, Math.max(7.1, n * 1.8), 0, (mx + 1.5) / 2 - 0.5), false)
-    } else {
-      for (let i = 0; i < 4; i++) {
-        const f = this.form({ id: i + 60, kind: 'gem', points: 0 }, 1.05)
-        const m = this.mesh(f)
-        if (i >= data.gems) {
-          ;(m.material as THREE.Material).dispose()
-          m.material = new THREE.MeshStandardMaterial({ color: this.dark ? 0x8f7bc0 : 0x5a2f48, transparent: true, opacity: 0.35, flatShading: true })
-          m.castShadow = false
-        }
-        m.scale.y = 1.5
-        const x = (i - 1.5) * 1.62
-        m.position.set(x, this.gy(x, 0) + f.h * 1.5 - 0.02, 0)
-        m.rotation.y = 0.3 + i * 0.35
-        this.root.add(m)
-        this.items.push(m)
-        if (i < data.gems && ev === 'tab') this.tween(0.7, (u) => (m.rotation.y = 0.3 + i * 0.35 + (1 - u) ** 3 * 2))
-      }
-      this.az = 0
-      this.view(this.fit(2.7, 7, 0, 0.35), false)
+      this.view([mx + 1.5, Math.max(7.1, n * 1.8), 0, (mx + 1.5) / 2 - 0.5], false)
     }
     this.kick()
   }
@@ -441,7 +429,7 @@ export class Cairn3D {
         if (u > 0.72) m.scale.setScalar(Math.max(0.001, (1 - u) / 0.28))
       })
     })
-    this.tween(1.52, () => {}, () => { this.clear(); this.view(this.fit(4.6, 3.6, 0.75, 1.35), true); this.kick() })
+    this.tween(1.52, () => {}, () => { this.clear(); this.view([4.6, 3.6, 0.75, 1.35], true); this.kick() })
   }
 
   // ------------------------------------------------------------- pointer
