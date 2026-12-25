@@ -5,11 +5,13 @@ import { deviceTimeZone, localDate } from './lib/dates'
 import { dayPoints } from './lib/scoring'
 import { dequeue, enqueue, isNetworkError, queued } from './lib/queue'
 import { syncPush } from './lib/push'
-import type { Board, ExerciseId, ExerciseInfo, SessionInfo, SetRow, Status } from './types'
+import { emptyBody, toKm, walkText, walkUnit, WALK_UNITS, type WalkUnit } from './lib/units'
+import type { Board, Body, ExerciseId, ExerciseInfo, SessionInfo, SetRow, Status } from './types'
 import { EX } from './lib/exercises'
 import type { SceneEvent } from './components/cairn3d'
 
 const CACHE = 'ss-status-cache'
+const BODY_CACHE = 'ss-body-cache' // kept with its owner's ID, and removed at sign-out
 
 export interface Toast { id: number; text: string; undo?: () => void }
 export type Tab = 'today' | 'friends' | 'progress'
@@ -25,6 +27,9 @@ interface Ctx {
   streak: number
   gems: number
   board: Board | null
+  body: Body
+  setBody: (b: Body) => void
+  walk: WalkUnit
   tab: Tab
   setTab: (t: Tab) => void
   toast: Toast | null
@@ -51,6 +56,13 @@ export const useApp = () => {
 
 const readCache = (): Status | null => { try { return JSON.parse(localStorage.getItem(CACHE) ?? 'null') } catch { return null } }
 
+const readBody = (userId: string): Body | null => {
+  try {
+    const c = JSON.parse(localStorage.getItem(BODY_CACHE) ?? 'null')
+    return c?.userId === userId ? (c.body as Body) : null
+  } catch { return null }
+}
+
 export function Provider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined)
   const [status, setStatusRaw] = useState<Status | null>(() => readCache())
@@ -62,6 +74,8 @@ export function Provider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
   const [event, setEvent] = useState<{ type: SceneEvent; n: number }>({ type: 'set', n: 0 })
   const [clock, setClock] = useState(Date.now())
+  const [body, setBodyRaw] = useState<Body>(emptyBody)
+  const userId = useRef<string | null>(null)
   const flushing = useRef(false)
   const toastTimer = useRef<number>(0)
 
@@ -70,6 +84,20 @@ export function Provider({ children }: { children: ReactNode }) {
     setStatusRaw(s)
     try { localStorage.setItem(CACHE, JSON.stringify(s)) } catch { /* storage full */ }
   }, [])
+
+  const setBody = useCallback((b: Body) => {
+    if (!userId.current) return
+    setBodyRaw(b)
+    try { localStorage.setItem(BODY_CACHE, JSON.stringify({ userId: userId.current, body: b })) } catch { /* storage full */ }
+  }, [])
+  const refreshBody = useCallback(async () => {
+    const asked = userId.current
+    try {
+      const b = await api.getBody()
+      if (asked === userId.current) setBody(b)
+    } catch { /* keep what this phone has */ }
+  }, [setBody])
+  const walk = useMemo(() => walkUnit(body.settings), [body.settings])
 
   const dismissToast = useCallback(() => { window.clearTimeout(toastTimer.current); setToast(null) }, [])
   const showToast = useCallback((text: string, undo?: () => void) => {
@@ -138,16 +166,23 @@ export function Provider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (session === undefined) return
-    if (!session) { setLoading(false); setStatusRaw(null); return }
+    if (!session) {
+      userId.current = null
+      setBodyRaw(emptyBody())
+      try { localStorage.removeItem(BODY_CACHE) } catch { /* ignore */ }
+      setLoading(false); setStatusRaw(null); return
+    }
+    userId.current = session.userId
+    setBodyRaw(readBody(session.userId) ?? emptyBody())
     setLoading(true)
     queued().then(setPending)
-    refresh().then(() => flush())
+    refresh().then(() => { void refreshBody(); return flush() })
     syncPush(api)
   }, [session?.userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // come back to the app: catch up
   useEffect(() => {
-    const wake = () => { setClock(Date.now()); if (session) { void flush(); void refresh() } }
+    const wake = () => { setClock(Date.now()); if (session) { void flush(); void refresh(); void refreshBody() } }
     const vis = () => { if (!document.hidden) wake() }
     const on = () => { setOnline(true); wake() }
     const off = () => setOnline(false)
@@ -161,7 +196,7 @@ export function Provider({ children }: { children: ReactNode }) {
       window.removeEventListener('offline', off)
       window.clearInterval(t)
     }
-  }, [session, flush, refresh])
+  }, [session, flush, refresh, refreshBody])
 
   // a new local day: fetch the new state
   const lastToday = useRef(today)
@@ -203,17 +238,21 @@ export function Provider({ children }: { children: ReactNode }) {
     const mine = sets.filter((s) => s.exercise === ex)
     if (mine.length) return mine[mine.length - 1].value
     const saved = Number(localStorage.getItem('ss-last-' + ex))
-    return saved > 0 ? saved : EX[ex].def
-  }, [sets])
+    if (saved > 0) return saved
+    return ex === 'walk' ? toKm(WALK_UNITS[walk.unit].def, walk) : EX[ex].def
+  }, [sets, walk])
 
   const logSet = useCallback(async (ex: ExerciseId, value: number, date?: string) => {
     if (!status?.profile) return { ok: false, error: 'Not ready yet' }
     const w = weights.find((x) => x.id === ex)
-    const v = ex === 'walk' ? Math.round(value * 10) / 10 : Math.round(value)
+    const v = ex === 'walk' ? Math.round(value * 1000) / 1000 : Math.round(value)
     if (!(v > 0)) return { ok: false, error: 'Enter an amount first' }
     const d = date ?? today
     const have = sets.filter((s) => s.exercise === ex && s.local_date === d).reduce((a, s) => a + s.value, 0)
-    if (w && have + v > w.max_per_day) return { ok: false, error: `That is over the daily limit of ${w.max_per_day} ${w.unit}` }
+    if (w && have + v > w.max_per_day) {
+      const limit = ex === 'walk' ? walkText(w.max_per_day, walk) : `${w.max_per_day} ${w.unit}`
+      return { ok: false, error: `That is over the daily limit of ${limit}` }
+    }
     const item: NewSet = { id: crypto.randomUUID(), exercise: ex, value: v, local_date: d }
     const first = !sets.some((s) => s.local_date === d)
     try { localStorage.setItem('ss-last-' + ex, String(v)) } catch { /* ignore */ }
@@ -222,7 +261,7 @@ export function Provider({ children }: { children: ReactNode }) {
     if (d === today) fire(first ? 'drop' : 'grow')
     void flush()
     return { ok: true, id: item.id }
-  }, [status, weights, sets, today, fire, flush])
+  }, [status, weights, sets, today, fire, flush, walk])
 
   const removeSet = useCallback(async (id: string) => {
     const p = pending.find((x) => x.id === id)
@@ -249,7 +288,7 @@ export function Provider({ children }: { children: ReactNode }) {
   }, [setStatus])
 
   const value: Ctx = {
-    session, status, loading, online, today, sets, weights, streak, gems, board, tab, setTab, toast, showToast, dismissToast, event, fire,
+    session, status, loading, online, today, sets, weights, streak, gems, board, body, setBody, walk, tab, setTab, toast, showToast, dismissToast, event, fire,
     refresh, setStatus, loadBoard, signup, logSet, removeSet, lastValue, setsFor,
   }
   return <C.Provider value={value}>{children}</C.Provider>

@@ -3,6 +3,7 @@ import { api } from '../lib'
 import { Dropdown, Sheet } from '../components/ui'
 import { addDays, formatDay, mondayOf } from '../lib/dates'
 import { amount, EX, total } from '../lib/exercises'
+import { shownNumber, type WalkUnit } from '../lib/units'
 import { EXERCISE_IDS, type ExerciseId, type Person } from '../types'
 import { useApp } from '../store'
 import { APP_NAME } from '../config'
@@ -13,13 +14,13 @@ const WEEKS_BACK = 8
 const exTotal = (p: Person, ex: ExerciseId) => p.days.reduce((a, d) => a + (d.totals?.[ex] ?? 0), 0)
 const hidden = (p: Person, m: Metric) => m !== 'points' && m !== 'streak' && !p.me && !p.shares_totals
 const score = (p: Person, m: Metric) => (m === 'points' ? Math.round(p.points) : m === 'streak' ? p.streak : exTotal(p, m))
-const show = (v: number, m: Metric) => (m === 'points' ? String(v) : m === 'streak' ? `${v} day${v === 1 ? '' : 's'}` : total(m, v))
+const show = (v: number, m: Metric, w: WalkUnit) => (m === 'points' ? String(v) : m === 'streak' ? `${v} day${v === 1 ? '' : 's'}` : total(m, v, w))
 const first = (p: Person) => p.display_name.split(' ')[0]
 
 export function Friends({ weekStart, setWeekStart, adding, closeAdd }: {
   weekStart?: string; setWeekStart: (w?: string) => void; adding: boolean; closeAdd: () => void
 }) {
-  const { board, loadBoard, showToast, today, status } = useApp()
+  const { board, loadBoard, showToast, today, status, walk } = useApp()
   const [picked, setMetric] = useState<Metric>('points')
   const [who, setWho] = useState<string | null>(null)
 
@@ -41,9 +42,9 @@ export function Friends({ weekStart, setWeekStart, adding, closeAdd }: {
     if (!board) return ''
     const [one, two] = people.filter((p) => !hidden(p, metric))
     if (!two) return people.length > 1 ? 'Totals are hidden' : 'Just you so far'
-    const gap = Math.round((score(one, metric) - score(two, metric)) * 10) / 10
-    if (gap <= 0) return score(one, metric) ? `${one.me ? 'You' : first(one)} and ${two.me ? 'you' : first(two)} are level` : 'Nothing logged yet'
-    const by = metric === 'points' ? String(gap) : show(gap, metric)
+    const gap = Math.round((score(one, metric) - score(two, metric)) * 1000) / 1000
+    if (gap <= 0 || (metric === 'walk' && shownNumber(gap, walk) <= 0)) return score(one, metric) ? `${one.me ? 'You' : first(one)} and ${two.me ? 'you' : first(two)} are level` : 'Nothing logged yet'
+    const by = metric === 'points' ? String(gap) : show(gap, metric, walk)
     return `${one.me ? 'You' : first(one)} ${board.final ? 'won' : one.me ? 'lead' : 'leads'} by ${by}`
   }
 
@@ -78,7 +79,7 @@ export function Friends({ weekStart, setWeekStart, adding, closeAdd }: {
                 await loadBoard(weekStart)
               }}>{p.nudged_today ? 'Nudged' : 'Nudge'}</button>
             )}
-            <b className="value">{hidden(p, metric) ? 'hidden' : show(score(p, metric), metric)}</b>
+            <b className="value">{hidden(p, metric) ? 'hidden' : show(score(p, metric), metric, walk)}</b>
           </div>
         ))}
         {board && people.length <= 1 && <p className="muted lead">Invite a friend with the + button and you will each get a cairn to build.</p>}
@@ -89,7 +90,7 @@ export function Friends({ weekStart, setWeekStart, adding, closeAdd }: {
         <Sheet title={open.display_name} onClose={() => setWho(null)}>
           <p className="muted">
             {open.streak} day streak, {Math.round(open.points)} points {isNow ? 'this week' : 'that week'}
-            {metric !== 'points' && metric !== 'streak' && !hidden(open, metric) ? `, ${amount(metric, exTotal(open, metric))}` : ''}
+            {metric !== 'points' && metric !== 'streak' && !hidden(open, metric) ? `, ${amount(metric, exTotal(open, metric), walk)}` : ''}
             {!open.shares_totals ? '. Shares points only.' : ''}
           </p>
           <button className="menurow" onClick={async () => { await api.removeFriend(open.user_id); setWho(null); await loadBoard(weekStart); showToast(`${open.display_name} removed`) }}>Remove friend</button>

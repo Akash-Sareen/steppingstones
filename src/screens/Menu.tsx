@@ -4,26 +4,35 @@ import { APP_NAME, DEMO } from '../config'
 import { StoneIcon } from '../components/StoneIcon'
 import { Chevron, Sheet, Switch } from '../components/ui'
 import { InstallSteps } from './Onboarding'
+import { BodyPage, CalorieSettingsPage, EntriesPage, HeightPage, StridePage, UnitsPage, WeighPage } from './Body'
+import { WALK_UNITS, weightText } from '../lib/units'
 import { addDays, deviceTimeZone, formatDay } from '../lib/dates'
 import { disablePush, enablePush, pushBlocker } from '../lib/push'
 import { setTheme, THEME_IDS, THEMES, useTheme } from '../lib/theme'
 import type { MessageType, Status, Tone } from '../types'
 import { useApp } from '../store'
 
-type Page = 'menu' | 'theme' | 'rest' | 'reminders' | 'profile' | 'account'
-const TITLES: Record<Page, string> = { menu: 'Menu', theme: 'Theme', rest: 'Rest days', reminders: 'Reminders', profile: 'Profile', account: 'Data and account' }
+export type Page = 'menu' | 'theme' | 'units' | 'body' | 'rest' | 'reminders' | 'profile' | 'account' | 'stride' | 'weigh' | 'height' | 'entries' | 'calories'
+const TITLES: Record<Page, string> = {
+  menu: 'Menu', theme: 'Theme', units: 'Units', body: 'Height and weight', rest: 'Rest days', reminders: 'Reminders', profile: 'Profile',
+  account: 'Data and account', stride: 'Steps in 1 km', weigh: 'Add weight', height: 'Height', entries: 'Past weights', calories: 'Calories',
+}
+const BACK: Partial<Record<Page, Page>> = { stride: 'units', weigh: 'body', height: 'body', entries: 'body', calories: 'body' }
 
 /** Everything used less than daily lives here. */
 export function Menu({ onClose }: { onClose: () => void }) {
-  const { status, gems } = useApp()
+  const { status, gems, body } = useApp()
   const { picked } = useTheme()
   const [page, setPage] = useState<Page>('menu')
   if (!status?.profile) return null
   const pushOn = isPushOn(status)
   const time = status.schedule[0]?.time.slice(0, 5) ?? '18:00'
+  const latest = body.weights.at(-1)
 
   const items: [Page, string][] = [
     ['theme', THEMES[picked].name],
+    ['units', WALK_UNITS[body.settings.walk_unit].name],
+    ['body', latest ? weightText(latest.kg, body.settings.weight_unit) : ''],
     ['rest', `${gems} gem${gems === 1 ? '' : 's'}`],
     ['reminders', pushOn ? time : 'Off'],
     ['profile', ''],
@@ -31,7 +40,7 @@ export function Menu({ onClose }: { onClose: () => void }) {
   ]
 
   return (
-    <Sheet title={TITLES[page]} onClose={onClose} onBack={page === 'menu' ? undefined : () => setPage('menu')} clear={page === 'theme'}>
+    <Sheet title={TITLES[page]} onClose={onClose} onBack={page === 'menu' ? undefined : () => setPage(BACK[page] ?? 'menu')} clear={page === 'theme'}>
       {page === 'menu' && items.map(([id, value]) => (
         <button className="menurow" key={id} onClick={() => setPage(id)}>
           <span className="grow">{TITLES[id]}</span>
@@ -40,6 +49,13 @@ export function Menu({ onClose }: { onClose: () => void }) {
         </button>
       ))}
       {page === 'theme' && <ThemePage />}
+      {page === 'units' && <UnitsPage go={setPage} />}
+      {page === 'stride' && <StridePage go={setPage} />}
+      {page === 'body' && <BodyPage go={setPage} />}
+      {page === 'weigh' && <WeighPage go={setPage} />}
+      {page === 'height' && <HeightPage go={setPage} />}
+      {page === 'entries' && <EntriesPage />}
+      {page === 'calories' && <CalorieSettingsPage />}
       {page === 'rest' && <RestPage />}
       {page === 'reminders' && <RemindersPage />}
       {page === 'profile' && <ProfilePage />}

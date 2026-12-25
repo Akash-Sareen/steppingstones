@@ -1,6 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_KEY, SUPABASE_URL } from '../config'
-import type { Board, Prefs, Progress, SessionInfo, SetRow, Status } from '../types'
+import type { Board, Body, Prefs, Progress, SessionInfo, SetRow, Status } from '../types'
 import type { Api, NewSet, ProfilePatch } from './api'
 
 function toSession(s: Session | null): SessionInfo | null {
@@ -97,6 +97,11 @@ export function createSupabaseApi(): Api {
       await rpc('block_friend', { p_friend: id })
     },
     nudge: (id) => rpc('nudge', { p_friend: id }),
+
+    getBody: () => rpc<Body>('get_body'),
+    saveBody: (p) => rpc<Body>('save_body', { p_patch: p }),
+    saveWeight: (date, kg) => rpc<Body>('save_weight', { p_date: date, p_kg: kg }),
+    deleteWeight: (date) => rpc<Body>('delete_weight', { p_date: date }),
 
     exportData: () => rpc('export_my_data'),
     async deleteAccount() {

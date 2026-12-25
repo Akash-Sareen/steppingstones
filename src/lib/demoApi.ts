@@ -1,11 +1,12 @@
 // Demo mode: the whole app on sample data kept in this phone's storage. Nothing is sent anywhere.
-import type { Board, DayResult, ExerciseId, Person, PersonDay, Prefs, Progress, SessionInfo, SetRow, Status } from '../types'
+import type { Board, Body, DayResult, ExerciseId, Person, PersonDay, Prefs, Progress, SessionInfo, SetRow, Status } from '../types'
 import { EXERCISE_IDS } from '../types'
 import type { Api, NewSet, ProfilePatch } from './api'
 import { addDays, deviceTimeZone, isoWeekday, localDate, mondayOf } from './dates'
 import {
   balance, cancelPause, dayIsOpen, EngineState, GEM_CAP, grantWeekly, planPause, refundable, settle, signUp, streakNow, today,
 } from './engine'
+import { emptyBody } from './units'
 import { dayPoints, topExercise, totalsFor } from './scoring'
 
 const KEY = 'ss-demo-v1'
@@ -27,6 +28,7 @@ interface Demo {
   prefs: Prefs
   nudged: string[]
   pushOn: boolean
+  body?: Body
 }
 
 const freshPrefs = (): Prefs => ({ tone: 'friendly', quiet_start: '22:00', quiet_end: '07:00', types_on: ['workout', 'risk', 'gem', 'nudge', 'weekly'] })
@@ -44,6 +46,7 @@ function load(): Demo {
 }
 let db = load()
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* storage full or blocked */ } }
+const body = (): Body => (db.body ??= emptyBody())
 const now = () => Date.now() + db.offsetDays * DAY
 const uuid = () => crypto.randomUUID()
 
@@ -217,7 +220,7 @@ export function createDemoApi(): Api {
       if (e.sets.some((x) => x.id === s.id)) return
       if (!dayIsOpen(e, s.local_date, now())) fail('That day is closed. Only today, and yesterday until noon, can be changed.')
       const w = W.find((x) => x.id === s.exercise) ?? fail('Unknown exercise')
-      const v = s.exercise === 'walk' ? Math.round(s.value * 10) / 10 : Math.round(s.value)
+      const v = s.exercise === 'walk' ? Math.round(s.value * 1000) / 1000 : Math.round(s.value)
       if (!(v > 0)) fail('Enter an amount above zero')
       const total = e.sets.filter((x) => x.exercise === s.exercise && x.local_date === s.local_date).reduce((a, x) => a + x.value, 0)
       if (total + v > w.max_per_day) fail(`That is over the daily limit of ${w.max_per_day} ${w.unit}`)
@@ -228,7 +231,7 @@ export function createDemoApi(): Api {
     async updateSet(id, value) {
       const s = db.engine.sets.find((x) => x.id === id) ?? fail('Set not found')
       if (!dayIsOpen(db.engine, s.local_date, now())) fail('That day is closed')
-      s.value = s.exercise === 'walk' ? Math.round(value * 10) / 10 : Math.round(value)
+      s.value = s.exercise === 'walk' ? Math.round(value * 1000) / 1000 : Math.round(value)
       save()
     },
     async deleteSet(id) {
@@ -280,7 +283,17 @@ export function createDemoApi(): Api {
       return { ok: true }
     },
 
-    async exportData() { const s = status(); return { profile: s.profile, sets: db.engine.sets, days: db.engine.days, gems: db.engine.ledger } },
+    async getBody() { return structuredClone(body()) },
+    async saveBody(p) { Object.assign(body().settings, p); save(); return structuredClone(body()) },
+    async saveWeight(date, kg) {
+      if (date > today(db.engine, now())) fail('Pick a day that is not in the future')
+      if (!(kg >= 20 && kg <= 400)) fail('Check that number')
+      body().weights = [...body().weights.filter((w) => w.date !== date), { date, kg: Math.round(kg * 100) / 100 }].sort((a, b) => a.date.localeCompare(b.date))
+      save(); return structuredClone(body())
+    },
+    async deleteWeight(date) { body().weights = body().weights.filter((w) => w.date !== date); save(); return structuredClone(body()) },
+
+    async exportData() { const s = status(); return { profile: s.profile, sets: db.engine.sets, days: db.engine.days, gems: db.engine.ledger, body: body() } },
     async deleteAccount() { db = fresh(); save(); emit() },
   }
 }

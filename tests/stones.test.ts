@@ -47,9 +47,10 @@ describe('todayStones', () => {
 
 describe('amounts', () => {
   it('formats each exercise', () => {
-    expect(amount('walk', 2.04)).toBe('2 km')
-    expect(amount('plank', 90)).toBe('1 min 30 sec')
-    expect(amount('pushups', 12)).toBe('12 reps')
+    const km = { unit: 'km' as const, per: 1 }
+    expect(amount('walk', 2.04, km)).toBe('2 km')
+    expect(amount('plank', 90, km)).toBe('1 min 30 sec')
+    expect(amount('pushups', 12, km)).toBe('12 reps')
     expect(shortAmount('plank', 90)).toBe('1:30')
     expect(shortAmount('plank', 60)).toBe('1m')
   })

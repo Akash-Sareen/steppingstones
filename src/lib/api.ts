@@ -1,4 +1,4 @@
-import type { Board, ExerciseId, Person, Prefs, Profile, Progress, PushSub, SessionInfo, SetRow, Status } from '../types'
+import type { Board, Body, BodySettings, ExerciseId, Person, Prefs, Profile, Progress, PushSub, SessionInfo, SetRow, Status } from '../types'
 
 export interface NewSet {
   id: string
@@ -45,6 +45,11 @@ export interface Api {
   removeFriend(id: string): Promise<void>
   blockFriend(id: string): Promise<void>
   nudge(id: string): Promise<{ ok: boolean; error?: string }>
+
+  getBody(): Promise<Body>
+  saveBody(p: Partial<BodySettings>): Promise<Body>
+  saveWeight(date: string, kg: number): Promise<Body>
+  deleteWeight(date: string): Promise<Body>
 
   exportData(): Promise<unknown>
   deleteAccount(): Promise<void>

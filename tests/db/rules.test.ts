@@ -269,13 +269,13 @@ describe('logging', () => {
     expect(rows).toHaveLength(1)
   })
 
-  it('numbers sets per exercise and rounds walking to 0.1 km', async () => {
+  it('numbers sets per exercise and rounds walking to the metre', async () => {
     await h.log(A, 'pushups', 12, '2026-03-02')
     await h.log(A, 'pushups', 10, '2026-03-02')
-    await h.log(A, 'walk', 3.249, '2026-03-02')
+    await h.log(A, 'walk', 3.2494, '2026-03-02')
     const rows = await h.q('select exercise_id, set_no, value from workout_sets order by exercise_id, set_no')
     expect(rows.map((r: any) => [r.exercise_id, r.set_no, Number(r.value)])).toEqual([
-      ['pushups', 1, 12], ['pushups', 2, 10], ['walk', 1, 3.2],
+      ['pushups', 1, 12], ['pushups', 2, 10], ['walk', 1, 3.249],
     ])
   })
 

@@ -236,3 +236,37 @@ input[type='time'].field { height: 44px; padding: 0 12px; border-radius: 14px; -
 .setting.quiet { flex-wrap: wrap; padding: 4px 0 10px }
 .setting.quiet .grow { flex-basis: 100% }
 .setting.quiet input { flex: 1; min-width: 0 }
+
+/* ---------------------------------------------------------------- units, weight, calories */
+.streak button { display: block; pointer-events: auto; color: var(--soft); margin-top: 2px }
+.figure { font-size: 52px; line-height: 1 }
+.foot { padding-top: 14px; border-top: 1px solid var(--line) }
+.sheet > .foot { margin: 0 }
+.group { border-top: 1px solid var(--line); padding: 14px 0 }
+.group > b { display: block; font-weight: 600; margin-bottom: 10px }
+.group > p { margin-top: 10px }
+.seg { display: grid; gap: 6px }
+.seg button { border-radius: 22px; background: var(--well); padding: 0 4px }
+.seg [aria-pressed='true'] { background: var(--ink); color: var(--sheet) }
+.subrow { width: 100%; min-height: 48px; margin-top: 6px; display: flex; align-items: center; gap: 12px; text-align: left }
+.textrow { width: 100%; min-height: 48px; margin-top: 6px }
+.step.smaller input { font-size: 72px }
+.step.words input { font-size: 48px; line-height: 88px }
+.headline { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px }
+.chart { margin-top: 10px }
+.plot { position: relative }
+.plot svg { display: block; width: 100%; height: auto; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.plot .grid { stroke: var(--line) }
+.plot .dots { stroke: var(--soft); stroke-opacity: .55; stroke-width: 7 }
+.plot .trend { stroke: var(--ink); stroke-width: 3 }
+.plot .mark { stroke: var(--ink); stroke-width: 14 }
+.plot span { position: absolute; right: 0; color: var(--soft); font-size: 14px; line-height: 16px; pointer-events: none }
+.plot button { position: absolute; top: 0; height: 87%; min-height: 0 }
+.ends { display: flex; justify-content: space-between; margin: 2px 40px 16px 0; color: var(--soft); font-size: 14px }
+.sheet > .wide.main + .list { margin-top: 16px }
+.entry { border-bottom: 0; border-top: 1px solid var(--line) }
+.entry .icon { margin-right: -12px; color: var(--soft) }
+.year { width: 92px; height: 44px; text-align: center }
+.split { display: flex; gap: 3px; height: 20px; margin: 16px 0 12px }
+.split i { flex-basis: 0; min-width: 6px; border-radius: 5px }
+.key { width: 14px; height: 14px; border-radius: 5px; flex: none }

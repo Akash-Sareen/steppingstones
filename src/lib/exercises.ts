@@ -1,4 +1,5 @@
 import type { ExerciseId, ExerciseInfo } from '../types'
+import { shownNumber, walkText, type WalkUnit } from './units'
 
 export interface ExerciseUi {
   id: ExerciseId
@@ -26,9 +27,10 @@ export function mmss(sec: number): string {
   return sec < 60 ? `${s} sec` : s ? `${m} min ${s} sec` : `${m} min`
 }
 
-export function amount(id: ExerciseId, v: number): string {
+/** `v` is in the stored unit (km for walking); `w` says how this person reads walking. */
+export function amount(id: ExerciseId, v: number, w: WalkUnit): string {
   if (id === 'plank') return mmss(v)
-  if (id === 'walk') return `${+v.toFixed(1)} km`
+  if (id === 'walk') return walkText(v, w)
   return `${Math.round(v)} reps`
 }
 
@@ -41,13 +43,15 @@ export function shortAmount(id: ExerciseId, v: number): string {
 export const exerciseInfo = (list: ExerciseInfo[], id: ExerciseId) => list.find((e) => e.id === id)
 
 /** A day's total on the Today list. Rep counts need no unit next to the exercise name. */
-export function total(id: ExerciseId, v: number): string {
-  return id === 'pushups' || id === 'squats' ? String(Math.round(v)) : amount(id, v)
+export function total(id: ExerciseId, v: number, w: WalkUnit): string {
+  return id === 'pushups' || id === 'squats' ? String(Math.round(v)) : amount(id, v, w)
 }
 
 /** The quick-add button, short enough for a small pill. */
-export function plusLabel(id: ExerciseId, v: number): string {
-  if (id !== 'plank') return '+' + total(id, v)
+export function plusLabel(id: ExerciseId, v: number, w: WalkUnit): string {
+  // the row already says Walking, so a step count needs no unit either
+  if (id === 'walk' && w.unit === 'steps') return '+' + shownNumber(v, w).toLocaleString('en-GB')
+  if (id !== 'plank') return '+' + total(id, v, w)
   const s = Math.round(v)
   return s < 60 ? `+${s} sec` : s % 60 ? `+${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `+${s / 60} min`
 }

@@ -11,7 +11,7 @@ import { useApp } from '../store'
 const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
 export function Progress() {
-  const { status, today, sets } = useApp()
+  const { status, today, sets, walk } = useApp()
   const [prog, setProg] = useState<P | null>(null)
   const [metric, setMetric] = useState<ExerciseId>('walk')
   const [pick, setPick] = useState<string | null>(null)
@@ -52,7 +52,7 @@ export function Progress() {
     const parts = mine
       ? EXERCISE_IDS.flatMap((id) => {
           const t = mine.filter((s) => s.exercise === id).reduce((a, s) => a + s.value, 0)
-          return t ? [`${EX[id].name} ${amount(id, t)}`] : []
+          return t ? [`${EX[id].name} ${amount(id, t, walk)}`] : []
         })
       : []
     const what = parts.length ? parts.join(', ')
@@ -85,13 +85,13 @@ export function Progress() {
 
       <div className="weekhead">
         <Dropdown label="Exercise" value={metric} options={EXERCISE_IDS.map((id) => ({ value: id, label: EX[id].name }))} onChange={setMetric} />
-        <span className="muted">{err || `${amount(metric, weeks.find((w) => w.week_start === thisWeek)?.totals[metric] ?? 0)} this week`}</span>
+        <span className="muted">{err || `${amount(metric, weeks.find((w) => w.week_start === thisWeek)?.totals[metric] ?? 0, walk)} this week`}</span>
       </div>
       <div className="bars" role="img" aria-label={`Weekly ${EX[metric].name}, last twelve weeks`}>
         {weeks.map((w) => (
           <i key={w.week_start}
             style={{ height: `${Math.max(4, ((w.totals[metric] ?? 0) / max) * 100)}%`, background: w.week_start === thisWeek ? EX[metric].color : undefined }}
-            title={`${w.week_start}: ${amount(metric, w.totals[metric] ?? 0)}`} />
+            title={`${w.week_start}: ${amount(metric, w.totals[metric] ?? 0, walk)}`} />
         ))}
       </div>
       <button className="menurow bests" onClick={() => setBests(true)}><span className="grow">Personal bests</span><Chevron /></button>
@@ -103,7 +103,7 @@ export function Progress() {
             <div className="item" key={id}>
               <StoneIcon kind={id} width={34} height={20} />
               <span className="name grow">{EX[id].name}</span>
-              <b className="value">{prog?.bests[id] ? amount(id, prog.bests[id]!) : 'None yet'}</b>
+              <b className="value">{prog?.bests[id] ? amount(id, prog.bests[id]!, walk) : 'None yet'}</b>
             </div>
           ))}
           <div className="item"><span className="name grow">Days logged in all</span><b className="value">{(prog?.logged_days ?? 0) + (todaySets.length && byDate.get(today)?.status !== 'logged' ? 1 : 0)}</b></div>

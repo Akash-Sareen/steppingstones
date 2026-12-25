@@ -51,6 +51,27 @@ export interface Prefs {
   types_on: MessageType[]
 }
 
+export type WalkUnitId = 'km' | 'mi' | 'steps'
+export type WeightUnitId = 'kg' | 'lb' | 'st'
+export type HeightUnitId = 'cm' | 'ft'
+export type Sex = 'female' | 'male'
+export type Activity = 'sitting' | 'feet' | 'hard'
+
+/** Units, height and calorie settings. Private: friends never receive any of it. */
+export interface BodySettings {
+  walk_unit: WalkUnitId
+  weight_unit: WeightUnitId
+  height_unit: HeightUnitId
+  height_cm: number | null
+  steps_per_km: number | null
+  calories_on: boolean
+  birth_year: number | null
+  sex: Sex | null
+  activity: Activity
+}
+export interface Weight { date: string; kg: number }
+export interface Body { settings: BodySettings; weights: Weight[] }
+
 export interface Status {
   profile: Profile | null
   server_time: string

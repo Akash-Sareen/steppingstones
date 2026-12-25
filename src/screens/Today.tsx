@@ -4,10 +4,14 @@ import { CloseIcon, Dropdown, MinusIcon, PlusIcon, Sheet } from '../components/u
 import { addDays } from '../lib/dates'
 import { amount, EX, plusLabel, total } from '../lib/exercises'
 import { EXERCISE_IDS, type ExerciseId, type SetRow } from '../types'
+import { calorieInputs, estimate, roundKcal } from '../lib/calories'
+import { localParts, deviceTimeZone } from '../lib/dates'
+import { shownNumber, toKm, WALK_UNITS } from '../lib/units'
 import { useApp } from '../store'
 
 export function Today() {
-  const { status, today, setsFor, logSet, removeSet, lastValue, showToast, streak } = useApp()
+  const { status, today, setsFor, logSet, removeSet, lastValue, showToast, streak, body, walk } = useApp()
+  const [calories, setCalories] = useState(false)
   const [open, setOpen] = useState<ExerciseId | null>(null)
   const [day, setDay] = useState(today)
   const [repeat, setRepeat] = useState(false)
@@ -18,12 +22,22 @@ export function Today() {
   const yestSets = setsFor(yesterday)
   const todaySets = setsFor(today)
 
+  // only when it is switched on and every input is there
+  const inputs = body.settings.calories_on ? calorieInputs(body.settings, body.weights, +today.slice(0, 4)).ready : null
+  let kcal: ReturnType<typeof estimate> | null = null
+  const done: Partial<Record<ExerciseId, number>> = {}
+  for (const s of todaySets) done[s.exercise] = (done[s.exercise] ?? 0) + s.value
+  if (inputs) {
+    const now = localParts(Date.now(), status.profile?.timezone ?? deviceTimeZone())
+    kcal = estimate(inputs, done, (now.h * 60 + now.mi) / 1440)
+  }
+
   async function quick(ex: ExerciseId) {
     const v = lastValue(ex)
     const r = await logSet(ex, v, today)
     if (!r.ok) return showToast(r.error ?? 'Could not save')
     try { navigator.vibrate?.(12) } catch { /* not supported */ }
-    showToast(`${EX[ex].name}, ${amount(ex, v)} added`, () => void removeSet(r.id!))
+    showToast(`${EX[ex].name}, ${amount(ex, v, walk)} added`, () => void removeSet(r.id!))
   }
 
   return (
@@ -31,6 +45,9 @@ export function Today() {
       <div className="streak">
         <h1>{streak}</h1>
         <p>day streak</p>
+        {kcal && (
+          <button onClick={() => setCalories(true)} aria-label={`About ${roundKcal(kcal.soFar)} calories so far today`}>about {roundKcal(kcal.soFar)} kcal</button>
+        )}
       </div>
 
       <div className="rows">
@@ -50,9 +67,9 @@ export function Today() {
               <button className="open" onClick={() => { setDay(today); setOpen(id) }} aria-label={`Log ${EX[id].name}`}>
                 <StoneIcon kind={id} width={34} height={20} />
                 <b>{EX[id].name}</b>
-                <span>{sum ? total(id, sum) : ''}</span>
+                <span>{sum ? total(id, sum, walk) : ''}</span>
               </button>
-              <button className="pill" onClick={() => void quick(id)} aria-label={`Add ${amount(id, last)} of ${EX[id].name}`}>{plusLabel(id, last)}</button>
+              <button className="pill" onClick={() => void quick(id)} aria-label={`Add ${amount(id, last, walk)} of ${EX[id].name}`}>{plusLabel(id, last, walk)}</button>
             </div>
           )
         })}
@@ -65,13 +82,33 @@ export function Today() {
         <LogSheet ex={open} day={day} setDay={setDay} canYesterday={status.yesterday_open} today={today}
           daySets={setsFor(day).filter((s) => s.exercise === open)} onClose={() => setOpen(null)} />
       )}
+      {calories && kcal && (
+        <Sheet title="Calories today" onClose={() => setCalories(false)}>
+          <p className="big figure">About {roundKcal(kcal.soFar)}</p>
+          <p className="muted">kcal so far, about {roundKcal(kcal.byMidnight)} by midnight</p>
+          <div className="split" aria-hidden="true">
+            <i style={{ flexGrow: kcal.living, background: 'var(--soft)' }} />
+            {kcal.parts.map((p) => <i key={p.id} style={{ flexGrow: p.kcal, background: EX[p.id].color }} />)}
+          </div>
+          {[{ key: 'living', name: 'Everyday living', color: 'var(--soft)', kcal: kcal.living },
+            ...kcal.parts.map((p) => ({ key: p.id, name: `${EX[p.id].name}, ${amount(p.id, done[p.id]!, walk)}`, color: EX[p.id].color, kcal: p.kcal }))].map((p) => (
+            <div className="item" key={p.key}>
+              <i className="key" style={{ background: p.color }} />
+              <span className="grow">{p.name}</span>
+              <b className="value">{p.kcal < 10 ? 'under 10' : roundKcal(p.kcal)}</b>
+            </div>
+          ))}
+          <p className="muted small foot">An estimate from your age, height, weight and what you log.</p>
+        </Sheet>
+      )}
       {repeat && <RepeatSheet from={yestSets} onClose={() => setRepeat(false)} />}
     </>
   )
 }
 
-function parseValue(ex: ExerciseId, text: string): number {
+function parseValue(ex: ExerciseId, text: string, steps = false): number {
   const t = text.trim()
+  if (ex === 'walk' && steps) return Number(t.replace(/[,\s]/g, ''))
   if (ex === 'plank' && t.includes(':')) {
     const [m, s] = t.split(':')
     return (Number(m) || 0) * 60 + (Number(s) || 0)
@@ -82,13 +119,16 @@ function parseValue(ex: ExerciseId, text: string): number {
 function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
   ex: ExerciseId; day: string; setDay: (d: string) => void; canYesterday: boolean; today: string; daySets: SetRow[]; onClose: () => void
 }) {
-  const { lastValue, logSet, removeSet, showToast, weights } = useApp()
+  const { lastValue, logSet, removeSet, showToast, weights, walk } = useApp()
   const e = EX[ex]
-  const [text, setText] = useState(() => String(+lastValue(ex).toFixed(1)))
+  const isWalk = ex === 'walk'
+  const inc = isWalk ? WALK_UNITS[walk.unit].inc : e.inc
+  const [text, setText] = useState(() => String(isWalk ? shownNumber(lastValue(ex), walk) : +lastValue(ex).toFixed(1)))
   const [timer, setTimer] = useState(false)
   const t0 = useRef(0)
-  const max = weights.find((w) => w.id === ex)?.max_per_day ?? 1000
-  const val = parseValue(ex, text)
+  const max = (weights.find((w) => w.id === ex)?.max_per_day ?? 1000) * (isWalk ? walk.per : 1)
+  const val = parseValue(ex, text, walk.unit === 'steps') // as typed
+  const stored = isWalk ? toKm(val, walk) : val
 
   useEffect(() => {
     if (!timer) return
@@ -101,32 +141,35 @@ function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
 
   async function save() {
     setTimer(false)
-    const r = await logSet(ex, val, day)
+    const r = await logSet(ex, stored, day)
     if (!r.ok) return showToast(r.error ?? 'Could not save')
     try { navigator.vibrate?.(12) } catch { /* not supported */ }
-    showToast(`${e.name}, ${amount(ex, val)} added${day === today ? '' : ' to yesterday'}`, () => void removeSet(r.id!))
+    showToast(`${e.name}, ${amount(ex, stored, walk)} added${day === today ? '' : ' to yesterday'}`, () => void removeSet(r.id!))
     onClose()
   }
 
   async function remove(s: SetRow) {
     if (!(await removeSet(s.id))) return
-    showToast(`${e.name}, ${amount(ex, s.value)} removed`, () => void logSet(ex, s.value, s.local_date))
+    showToast(`${e.name}, ${amount(ex, s.value, walk)} removed`, () => void logSet(ex, s.value, s.local_date))
   }
 
   return (
     <Sheet title={e.name} onClose={onClose}>
       <div className="step">
-        <button onClick={() => bump(-e.inc)} aria-label="Less"><MinusIcon /></button>
+        <button onClick={() => bump(-inc)} aria-label="Less"><MinusIcon /></button>
         <input
           value={text}
           onChange={(ev) => { setTimer(false); setText(ev.target.value) }}
           inputMode={ex === 'plank' ? 'text' : 'decimal'}
-          aria-label={`${e.name} in ${e.unitLabel}`}
+          aria-label={`${e.name} in ${isWalk ? WALK_UNITS[walk.unit].long : e.unitLabel}`}
           onKeyDown={(ev) => { if (ev.key === 'Enter') void save() }}
         />
-        <button onClick={() => bump(e.inc)} aria-label="More"><PlusIcon /></button>
+        <button onClick={() => bump(inc)} aria-label="More"><PlusIcon /></button>
       </div>
-      <p className="unit">{ex === 'plank' ? (Number.isFinite(val) && val >= 60 ? `seconds (${amount(ex, val)})` : 'seconds, or type m:ss') : e.unitLabel}</p>
+      <p className="unit">{ex === 'plank' ? (Number.isFinite(val) && val >= 60 ? `seconds (${amount(ex, val, walk)})` : 'seconds, or type m:ss')
+        : !isWalk ? e.unitLabel
+        : walk.unit === 'steps' ? `steps on this walk, about ${+(Number.isFinite(stored) ? stored : 0).toFixed(1)} km`
+        : WALK_UNITS[walk.unit].long}</p>
       <button className="wide main" onClick={() => void save()}>{ex === 'walk' ? 'Add walk' : 'Add set'}</button>
       <div className="logbar">
         {canYesterday ? (
@@ -140,8 +183,8 @@ function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
       {daySets.length > 0 && (
         <div className="logged" role="group" aria-label="Logged. Tap to remove.">
           {daySets.map((s) => (
-            <button key={s.id} onClick={() => void remove(s)} aria-label={`Remove ${amount(ex, s.value)}`}>
-              <span>{amount(ex, s.value)}</span><CloseIcon size={10} />
+            <button key={s.id} onClick={() => void remove(s)} aria-label={`Remove ${amount(ex, s.value, walk)}`}>
+              <span>{amount(ex, s.value, walk)}</span><CloseIcon size={10} />
             </button>
           ))}
         </div>
@@ -152,15 +195,20 @@ function LogSheet({ ex, day, setDay, canYesterday, today, daySets, onClose }: {
 
 /** L5: copy all of yesterday's sets, then edit before saving. */
 function RepeatSheet({ from, onClose }: { from: SetRow[]; onClose: () => void }) {
-  const { logSet, showToast, today, removeSet } = useApp()
-  const [rows, setRows] = useState(() => from.map((s) => ({ key: s.id, ex: s.exercise, text: String(+s.value.toFixed(1)) })))
+  const { logSet, showToast, today, removeSet, walk } = useApp()
+  const [rows, setRows] = useState(() => from.map((s) => {
+    const text = String(s.exercise === 'walk' ? shownNumber(s.value, walk) : +s.value.toFixed(1))
+    return { key: s.id, ex: s.exercise, text, was: text, stored: s.value }
+  }))
   const [busy, setBusy] = useState(false)
 
   async function saveAll() {
     setBusy(true)
     const ids: string[] = []
     for (const r of rows) {
-      const v = parseValue(r.ex, r.text)
+      const typed = parseValue(r.ex, r.text, walk.unit === 'steps')
+      // an untouched row copies the exact amount, with no rounding on the way
+      const v = r.text === r.was ? r.stored : r.ex === 'walk' ? toKm(typed, walk) : typed
       if (!(v > 0)) continue
       const res = await logSet(r.ex, v, today)
       if (!res.ok) { showToast(res.error ?? 'Could not save'); setBusy(false); return }
@@ -180,9 +228,9 @@ function RepeatSheet({ from, onClose }: { from: SetRow[]; onClose: () => void })
           <input
             className="field num" type="text" inputMode="decimal" value={r.text}
             onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-            aria-label={`${EX[r.ex].name} ${EX[r.ex].unitLabel}`}
+            aria-label={`${EX[r.ex].name} ${r.ex === 'walk' ? WALK_UNITS[walk.unit].long : EX[r.ex].unitLabel}`}
           />
-          <span className="muted unitname">{EX[r.ex].unitLabel === 'seconds' ? 'sec' : EX[r.ex].unitLabel}</span>
+          <span className="muted unitname">{r.ex === 'walk' ? (walk.unit === 'steps' ? 'steps' : walk.unit) : EX[r.ex].unitLabel === 'seconds' ? 'sec' : EX[r.ex].unitLabel}</span>
           <button className="icon" aria-label={`Leave out ${EX[r.ex].name}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><CloseIcon size={12} /></button>
         </div>
       ))}
