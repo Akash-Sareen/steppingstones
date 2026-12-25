@@ -32,7 +32,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with:
+          version: latest
+          github-token: ${{ github.token }} # signed-in lookup, so GitHub's shared rate limit does not apply
       - name: Apply database migrations and deploy the push function
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
