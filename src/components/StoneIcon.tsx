@@ -1,7 +1,7 @@
 import { EX } from '../lib/exercises'
 import type { ExerciseId } from '../types'
 
-const D: Record<ExerciseId | 'gem', string> = {
+export const D: Record<ExerciseId | 'gem', string> = {
   walk: 'M3 13C3 5 12 2 22 3s17 5 15 12-12 6-19 6S3 20 3 13Z',
   pushups: 'M5 8C7 3 14 2 21 2s13 2 14 8-2 11-13 11S3 16 5 8Z',
   plank: 'M1 11c1-4 4-4 10-4h20c6 0 8 1 8 5s-2 5-8 5H9c-6 0-9-1-8-6Z',

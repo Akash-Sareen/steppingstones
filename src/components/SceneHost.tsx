@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PileSpec, SceneData, SceneEvent, StoneSpec } from './cairn3d'
+import { D } from './StoneIcon'
 import { EX, GREY } from '../lib/exercises'
 import { THEMES, useTheme } from '../lib/theme'
 
@@ -15,8 +16,23 @@ const colorOf = (k: StoneSpec['kind']) => (k === 'gem' ? 'var(--gem)' : k === 'g
 function webglOk(): boolean {
   try {
     const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+    const gl = c.getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext() // phones allow only a few at once
+    return !!gl
   } catch { return false }
+}
+
+const RELOADED = 'ss-3d-reloaded'
+const MAX_QUICK_LOSSES = 3
+
+/** An update can remove the 3D file this page asks for. One reload fetches the current app. */
+function reloadOnce(): boolean {
+  try {
+    if (!navigator.onLine || sessionStorage.getItem(RELOADED)) return false
+    sessionStorage.setItem(RELOADED, '1')
+  } catch { return false }
+  location.reload()
+  return true
 }
 
 /** The scene behind the panel: 3D when the phone can do it, a flat drawing of the same pile when not. */
@@ -29,6 +45,8 @@ export function SceneHost({ data, event, label, onTip }: Props) {
   const latest = useRef({ data, event, shown })
   const seen = useRef({ n: -1, mode: '' as string })
   const [flat, setFlat] = useState(() => !webglOk())
+  const [attempt, setAttempt] = useState(0) // a new number means a new canvas
+  const losses = useRef({ quick: 0, waiting: false })
   latest.current = { data, event, shown }
 
   const apply = () => {
@@ -51,13 +69,33 @@ export function SceneHost({ data, event, label, onTip }: Props) {
       .then(({ Cairn3D }) => {
         if (dead || !host.current || !cv.current || !labs.current) return
         const c = new Cairn3D(host.current, cv.current, labs.current, { reduced, onTap: onTip })
-        c.onLost = () => setFlat(true)
+        const started = Date.now()
+        // phones take the graphics away from apps in the background, so start again when this one is back in view
+        c.onLost = () => {
+          losses.current.quick = Date.now() - started < 10000 && !document.hidden ? losses.current.quick + 1 : 0
+          if (losses.current.quick >= MAX_QUICK_LOSSES) setFlat(true)
+          else if (document.hidden) losses.current.waiting = true
+          else setAttempt((n) => n + 1)
+        }
         engine.current = c
+        seen.current = { n: -1, mode: '' }
         apply()
+        try { sessionStorage.removeItem(RELOADED) } catch { /* storage blocked */ }
       })
-      .catch(() => setFlat(true))
+      .catch(() => { if (!dead && !reloadOnce()) setFlat(true) })
     return () => { dead = true; engine.current?.dispose(); engine.current = null }
-  }, [flat]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [flat, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // coming back to the app is a fresh chance for 3D, whatever went wrong before
+  useEffect(() => {
+    const back = () => {
+      if (document.hidden) return
+      if (losses.current.waiting) { losses.current.waiting = false; setAttempt((n) => n + 1) }
+      setFlat((f) => { if (f) losses.current.quick = 0; return f && !webglOk() })
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
 
   const key = JSON.stringify(data)
   useEffect(() => { apply() }, [key, event.n, shown]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,7 +106,7 @@ export function SceneHost({ data, event, label, onTip }: Props) {
         <Flat data={data} label={label} />
       ) : (
         <>
-          <canvas ref={cv} role="img" aria-label={label} />
+          <canvas key={attempt} ref={cv} role="img" aria-label={label} />
           <div ref={labs} />
         </>
       )}
@@ -76,22 +114,55 @@ export function SceneHost({ data, event, label, onTip }: Props) {
   )
 }
 
-function bar(s: StoneSpec) {
-  const w = s.kind === 'plank' ? 120 : s.kind === 'gem' ? 80 : 96
-  return <i key={s.id} style={{ width: w, height: 10 + s.points * 0.22, background: colorOf(s.kind) }} />
+const vary = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
+
+/** A pile drawn without 3D: the same shapes, colours, speckle and pale veins, lit from the left. */
+function Pile({ stones, size }: { stones: StoneSpec[]; size: number }) {
+  let y = 0
+  const placed = stones.map((s, i) => {
+    const h = 15 + (Math.min(100, s.points) / 100) * 15
+    const w = (s.kind === 'plank' ? 96 : s.kind === 'gem' ? 66 : 84) * (1.1 - 0.03 * i)
+    y += h * 0.84
+    return { s, w, h, x: (vary(s.id) - 0.5) * 9, top: -y }
+  })
+  const tall = y + 14
+  return (
+    <svg className="pile" viewBox={`-60 ${-tall} 120 ${tall + 6}`} style={{ aspectRatio: `120 / ${tall + 6}`, height: `min(100%, ${(tall + 6) * size}px)` }} aria-hidden="true">
+      <ellipse cx="14" cy="0" rx="46" ry="5" fill="var(--ink)" opacity=".16" />
+      {placed.map(({ s, w, h, x, top }) => {
+        const id = `st${s.id}`
+        return (
+          <g key={s.id} transform={`translate(${x - w / 2} ${top}) scale(${w / 40} ${h / 21})`}>
+            <clipPath id={id}><path d={D[s.kind === 'grey' ? 'walk' : s.kind]} /></clipPath>
+            <g clipPath={`url(#${id})`}>
+              <rect width="40" height="23" fill={colorOf(s.kind)} />
+              {s.kind === 'gem' ? (
+                <><path d="M12 3h16l3 8H9Z" fill="#fff" opacity=".4" /><path d="M9 11h22l-7 10h-9Z" fill="#000" opacity=".16" /></>
+              ) : (
+                <>
+                  {Array.from({ length: 26 }, (_, i) => (
+                    <ellipse key={i} cx={vary(s.id + i * 1.7) * 40} cy={vary(s.id + i * 2.9) * 23} rx={0.25 + vary(s.id + i) * 0.4} ry={0.35 + vary(s.id + i) * 0.5}
+                      fill={i % 3 ? '#fff4e8' : '#1c1020'} opacity={i % 3 ? 0.55 : 0.35} />
+                  ))}
+                  {vary(s.id + 0.8) > 0.5 && <path d={`M-1 ${6 + vary(s.id) * 6}C10 ${4 + vary(s.id + 1) * 6} 20 ${16 - vary(s.id + 2) * 5} 41 ${9 + vary(s.id + 3) * 7}`} fill="none" stroke="#f6e9da" strokeWidth="1.3" opacity=".75" />}
+                  <ellipse cx="13" cy="3" rx="17" ry="6" fill="#fff" opacity=".2" />
+                  <path d="M0 15Q20 21 40 11V23H0Z" fill="#1c1020" opacity=".24" />
+                </>
+              )}
+            </g>
+          </g>
+        )
+      })}
+    </svg>
+  )
 }
 
-/** The same pile as flat bars, for phones that cannot run 3D. */
+/** The backup for phones that cannot run 3D. */
 function Flat({ data, label }: { data: SceneData; label: string }) {
-  if (data.mode === 'today') return <div className="flat" role="img" aria-label={label}>{data.stones.map(bar)}</div>
+  if (data.mode === 'today') return <div className="flat" role="img" aria-label={label}><Pile stones={data.stones} size={1.5} /></div>
   return (
     <div className="flatrow" role="img" aria-label={label}>
-      {data.piles.map((p: PileSpec) => (
-        <div key={p.key}>
-          {p.stones.map((s) => <i key={s.id} style={{ height: 6 + s.points * 0.16, background: colorOf(s.kind) }} />)}
-          <span>{p.name}</span>
-        </div>
-      ))}
+      {data.piles.map((p: PileSpec) => <div key={p.key}><span>{p.name}</span><Pile stones={p.stones} size={0.7} /></div>)}
     </div>
   )
 }

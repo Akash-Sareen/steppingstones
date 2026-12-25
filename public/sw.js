@@ -1,7 +1,9 @@
 // SteppingStones service worker. Plain JS on purpose: no build step, easy to read.
-const VERSION = 'v1'
+const VERSION = 'v2' // v1 could hold a page saved under a script's name, so its caches are dropped
 const SHELL = `ss-shell-${VERSION}`
 const ASSETS = `ss-assets-${VERSION}`
+
+const isPage = (res) => (res.headers.get('content-type') || '').includes('text/html')
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon.svg'])).then(() => self.skipWaiting()))
@@ -26,8 +28,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       caches.open(ASSETS).then(async (c) => {
         const hit = await c.match(req)
-        if (hit) return hit
-        const res = await fetch(req)
+        if (hit && !isPage(hit)) return hit
+        let res = await fetch(req)
+        // The host answers a missing file with the app's page. Never keep that as a script: ask again past the
+        // browser's own cache, and report it missing if it still is.
+        if (isPage(res)) res = await fetch(req.url, { cache: 'reload' })
+        if (isPage(res)) return new Response('', { status: 404 })
         if (res.ok) c.put(req, res.clone())
         return res
       }),
