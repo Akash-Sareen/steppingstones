@@ -20,7 +20,6 @@ export const EX: Record<ExerciseId, ExerciseUi> = {
   plank: { id: 'plank', name: 'Plank', color: '#d8a240', unitLabel: 'seconds', def: 60, inc: 5, chips: [15, 30, 60], rx: 1.12, rz: 0.7, p: 6 },
   squats: { id: 'squats', name: 'Squats', color: '#80599a', unitLabel: 'reps', def: 15, inc: 1, chips: [1, 5, 10], rx: 0.74, rz: 0.72, p: 4.6 },
 }
-export const GREY = '#8d8496'
 
 export function mmss(sec: number): string {
   const m = Math.floor(sec / 60), s = Math.round(sec % 60)

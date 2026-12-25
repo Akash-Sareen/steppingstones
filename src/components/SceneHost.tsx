@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PileSpec, SceneData, SceneEvent, StoneSpec } from './cairn3d'
 import { D } from './StoneIcon'
-import { EX, GREY } from '../lib/exercises'
+import { lookOf } from '../lib/look'
 import { THEMES, useTheme } from '../lib/theme'
 
 interface Props {
@@ -10,8 +10,6 @@ interface Props {
   label: string
   onTip: (s: StoneSpec | null) => void
 }
-
-const colorOf = (k: StoneSpec['kind']) => (k === 'gem' ? 'var(--gem)' : k === 'grey' ? GREY : EX[k].color)
 
 function webglOk(): boolean {
   try {
@@ -116,7 +114,22 @@ export function SceneHost({ data, event, label, onTip }: Props) {
 
 const vary = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
 
-/** A pile drawn without 3D: the same shapes, colours, speckle and pale veins, lit from the left. */
+/** The pattern painted on a flat stone, to match the 3D ones. */
+function Paint({ id }: { id: number }) {
+  const { color, pattern } = lookOf(id)
+  const pale = color === '#e2d3b8' ? '#6a4a48' : '#f6e9da'
+  const v = (n: number, k: number) => vary(id + n) * k
+  const line = (y: number, w: number, o = 0.75) => (
+    <path key={`${y}-${w}`} d={`M-1 ${y + v(0, 4)}C10 ${y - 3 + v(1, 6)} 20 ${y + 5 - v(2, 5)} 41 ${y + v(3, 5)}`} fill="none" stroke={pale} strokeWidth={w} opacity={o} />
+  )
+  if (pattern === 'vein') return line(8, 1.4)
+  if (pattern === 'bands') return <>{[1, 6, 11, 16].map((y) => line(y, 1.7, 0.5))}</>
+  if (pattern === 'marble') return <>{line(4, 0.8)}{line(12, 0.6)}<path d={`M${8 + v(4, 8)} 0L${16 + v(5, 10)} 23M${26 + v(6, 6)} 0L${22 + v(7, 8)} 23`} stroke={pale} strokeWidth=".6" opacity=".7" /></>
+  if (pattern === 'spots') return <>{[0, 1, 2, 3, 4, 5].map((i) => <ellipse key={i} cx={4 + i * 6.4 + v(i + 0.1, 3)} cy={5 + v(i + 0.2, 13)} rx={1.6 + v(i + 0.3, 1.2)} ry={1.8 + v(i + 0.4, 1.4)} fill={pale} opacity=".65" />)}</>
+  return null
+}
+
+/** A pile drawn without 3D: the same shapes, colours, patterns, lit from the left. */
 function Pile({ stones, size }: { stones: StoneSpec[]; size: number }) {
   let y = 0
   const placed = stones.map((s, i) => {
@@ -130,12 +143,12 @@ function Pile({ stones, size }: { stones: StoneSpec[]; size: number }) {
     <svg className="pile" viewBox={`-60 ${-tall} 120 ${tall + 6}`} style={{ aspectRatio: `120 / ${tall + 6}`, height: `min(100%, ${(tall + 6) * size}px)` }} aria-hidden="true">
       <ellipse cx="14" cy="0" rx="46" ry="5" fill="var(--ink)" opacity=".16" />
       {placed.map(({ s, w, h, x, top }) => {
-        const id = `st${s.id}`
+        const id = `st${s.id}`, look = lookOf(s.id)
         return (
           <g key={s.id} transform={`translate(${x - w / 2} ${top}) scale(${w / 40} ${h / 21})`}>
             <clipPath id={id}><path d={D[s.kind === 'grey' ? 'walk' : s.kind]} /></clipPath>
             <g clipPath={`url(#${id})`}>
-              <rect width="40" height="23" fill={colorOf(s.kind)} />
+              <rect width="40" height="23" fill={s.kind === 'gem' ? 'var(--gem)' : look.color} />
               {s.kind === 'gem' ? (
                 <><path d="M12 3h16l3 8H9Z" fill="#fff" opacity=".4" /><path d="M9 11h22l-7 10h-9Z" fill="#000" opacity=".16" /></>
               ) : (
@@ -144,7 +157,7 @@ function Pile({ stones, size }: { stones: StoneSpec[]; size: number }) {
                     <ellipse key={i} cx={vary(s.id + i * 1.7) * 40} cy={vary(s.id + i * 2.9) * 23} rx={0.25 + vary(s.id + i) * 0.4} ry={0.35 + vary(s.id + i) * 0.5}
                       fill={i % 3 ? '#fff4e8' : '#1c1020'} opacity={i % 3 ? 0.55 : 0.35} />
                   ))}
-                  {vary(s.id + 0.8) > 0.5 && <path d={`M-1 ${6 + vary(s.id) * 6}C10 ${4 + vary(s.id + 1) * 6} 20 ${16 - vary(s.id + 2) * 5} 41 ${9 + vary(s.id + 3) * 7}`} fill="none" stroke="#f6e9da" strokeWidth="1.3" opacity=".75" />}
+                  <Paint id={s.id} />
                   <ellipse cx="13" cy="3" rx="17" ry="6" fill="#fff" opacity=".2" />
                   <path d="M0 15Q20 21 40 11V23H0Z" fill="#1c1020" opacity=".24" />
                 </>

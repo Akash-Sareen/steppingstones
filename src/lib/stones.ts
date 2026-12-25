@@ -1,10 +1,9 @@
 import type { StoneSpec, PileSpec } from '../components/cairn3d'
 import type { Board, DayResult, ExerciseInfo, SetRow, Status } from '../types'
-import { addDays, diffDays, formatDay } from './dates'
+import { addDays, formatDay } from './dates'
 import { EX } from './exercises'
+import { dayNumber } from './look'
 import { dayPoints, topExercise } from './scoring'
-
-const stoneId = (date: string) => diffDays(date, '2020-01-01')
 
 /** The last 10 days of the current streak, oldest first. A gem day is a gem stone. */
 export function todayStones(status: Status, todaySets: SetRow[]): StoneSpec[] {
@@ -15,7 +14,7 @@ export function todayStones(status: Status, todaySets: SetRow[]): StoneSpec[] {
     run.unshift(d)
   }
   const out: StoneSpec[] = run.map((d) => ({
-    id: stoneId(d.date),
+    id: dayNumber(d.date),
     kind: d.status === 'gem' ? 'gem' : (d.top ?? 'walk'),
     points: d.points,
     tip:
@@ -26,7 +25,7 @@ export function todayStones(status: Status, todaySets: SetRow[]): StoneSpec[] {
     const top = topExercise(todaySets, status.exercises as ExerciseInfo[])
     const pts = dayPoints(todaySets, status.exercises as ExerciseInfo[])
     out.push({
-      id: stoneId(status.today),
+      id: dayNumber(status.today),
       kind: top ?? 'walk',
       points: pts,
       tip: `Today. ${top ? EX[top].name : 'Workout'} leads, ${Math.round(pts)} points so far.`,
@@ -37,7 +36,7 @@ export function todayStones(status: Status, todaySets: SetRow[]): StoneSpec[] {
 
 const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h }
 
-/** One pile per person for the chosen week. Hidden totals show as plain grey stones. */
+/** One pile per person for the chosen week. Hidden totals show as plain round stones, so the shape gives nothing away. */
 export function pilesFromBoard(b: Board): PileSpec[] {
   return b.people.map((p) => ({
     key: p.user_id,
@@ -45,7 +44,7 @@ export function pilesFromBoard(b: Board): PileSpec[] {
     sub: '',
     stones: p.days
       .filter((d) => d.points > 0)
-      .map((d) => ({ id: 200 + hash(p.user_id) + diffDays(d.date, b.week_start), kind: d.top ?? 'grey', points: d.points })),
+      .map((d) => ({ id: dayNumber(d.date) + (p.me ? 0 : 1 + hash(p.user_id)), kind: d.top ?? 'grey', points: d.points })),
   }))
 }
 

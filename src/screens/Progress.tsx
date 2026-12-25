@@ -5,6 +5,7 @@ import { Chevron, Dropdown, Sheet } from '../components/ui'
 import { addDays, formatDay, isoWeekday, mondayOf } from '../lib/dates'
 import { amount, EX } from '../lib/exercises'
 import { EXERCISE_IDS, type ExerciseId, type Progress as P, type SetRow } from '../types'
+import { dayNumber, lookOf } from '../lib/look'
 import { topExercise } from '../lib/scoring'
 import { useApp } from '../store'
 
@@ -76,7 +77,7 @@ export function Progress() {
           const label = `${formatDay(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${mine.length || r?.status === 'logged' ? 'logged' : r?.status === 'gem' ? 'gem day' : r?.status === 'missed' ? 'missed' : future ? 'not yet' : 'nothing'}`
           return (
             <button key={d} className={future ? 'fut' : ''} aria-pressed={pick === d} aria-label={label} disabled={future} onClick={() => setPick(pick === d ? null : d)}>
-              {kind ? <StoneIcon kind={kind} width={30} height={17} /> : <i />}
+              {kind ? <StoneIcon kind={kind} color={lookOf(dayNumber(d)).color} width={30} height={17} /> : <i />}
               <span>{+d.slice(8)}</span>
             </button>
           )

@@ -10,7 +10,7 @@ export const D: Record<ExerciseId | 'gem', string> = {
 }
 
 /** Each exercise has its own shape, so colour is never the only signal. */
-export function StoneIcon({ kind, className = 'st', width, height }: { kind: ExerciseId | 'gem' | 'miss'; className?: string; width?: number; height?: number }) {
+export function StoneIcon({ kind, color, className = 'st', width, height }: { kind: ExerciseId | 'gem' | 'miss'; color?: string; className?: string; width?: number; height?: number }) {
   if (kind === 'miss') {
     return (
       <svg className={className} viewBox="0 0 40 23" aria-hidden="true" width={width} height={height}>
@@ -20,7 +20,7 @@ export function StoneIcon({ kind, className = 'st', width, height }: { kind: Exe
   }
   return (
     <svg className={className} viewBox="0 0 40 23" aria-hidden="true" width={width} height={height}>
-      <path d={D[kind]} fill={kind === 'gem' ? 'var(--gem)' : EX[kind].color} />
+      <path d={D[kind]} fill={kind === 'gem' ? 'var(--gem)' : color ?? EX[kind].color} />
       {kind === 'gem' && <path d="M4 11h32M12 3l3 8 5 10 5-10 3-8" fill="none" stroke="var(--panel)" strokeWidth="1.4" />}
     </svg>
   )

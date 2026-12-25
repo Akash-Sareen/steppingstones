@@ -3,7 +3,8 @@
 // computed from their own surface functions. The topple is a scripted ballistic animation,
 // not a rigid-body physics solver. The scene redraws only when something changes.
 import * as THREE from 'three'
-import { EX, GREY } from '../lib/exercises'
+import { EX } from '../lib/exercises'
+import { lookOf, type Pattern } from '../lib/look'
 import type { ExerciseId } from '../types'
 import type { SceneLight } from '../lib/theme'
 
@@ -28,18 +29,27 @@ interface Opts {
   onTap: (s: StoneSpec | null) => void
 }
 
-const SHAPE: Record<StoneKind, { c: string; rx: number; rz: number; p: number; sq: number }> = {
-  walk: { c: EX.walk.color, rx: EX.walk.rx, rz: EX.walk.rz, p: EX.walk.p, sq: 2 },
-  pushups: { c: EX.pushups.color, rx: EX.pushups.rx, rz: EX.pushups.rz, p: EX.pushups.p, sq: 2.7 },
-  plank: { c: EX.plank.color, rx: EX.plank.rx, rz: EX.plank.rz, p: EX.plank.p, sq: 3 },
-  squats: { c: EX.squats.color, rx: EX.squats.rx, rz: EX.squats.rz, p: EX.squats.p, sq: 4.2 },
-  grey: { c: GREY, rx: 0.8, rz: 0.7, p: 3, sq: 2.4 },
-  gem: { c: '#0a9a9c', rx: 0.66, rz: 0.66, p: 0, sq: 2 },
+const SHAPE: Record<StoneKind, { rx: number; rz: number; p: number; sq: number }> = {
+  walk: { rx: EX.walk.rx, rz: EX.walk.rz, p: EX.walk.p, sq: 2 },
+  pushups: { rx: EX.pushups.rx, rz: EX.pushups.rz, p: EX.pushups.p, sq: 2.7 },
+  plank: { rx: EX.plank.rx, rz: EX.plank.rz, p: EX.plank.p, sq: 3 },
+  squats: { rx: EX.squats.rx, rz: EX.squats.rz, p: EX.squats.p, sq: 4.2 },
+  grey: { rx: 0.8, rz: 0.7, p: 3, sq: 2.4 },
+  gem: { rx: 0.66, rz: 0.66, p: 0, sq: 2 },
 }
 
 const rnd = (s: number) => { const x = Math.sin(s * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
 
 const NOISE = `varying vec3 vO;float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`
+
+// Each pattern paints over the speckled base. vO is the point on the stone, q the same point moved by its seed.
+const PAINT: Record<Pattern, string> = {
+  speckle: '',
+  vein: 'float vv=abs(vO.y*1.3+vO.x*.34+(n3(q*2.6)-.5)*.34-.02);diffuseColor.rgb=mix(diffuseColor.rgb,pale,smoothstep(.034,.012,vv)*.8);',
+  bands: 'float bw=sin((vO.y+vO.x*.1+(n3(q*1.9)-.5)*.2)*46.);diffuseColor.rgb=mix(diffuseColor.rgb,pale,smoothstep(.35,.75,bw)*.5);',
+  spots: 'float sb=n3(q*5.5+3.);diffuseColor.rgb=mix(diffuseColor.rgb,pale,smoothstep(.64,.7,sb)*.72);',
+  marble: 'float m1=abs(n3(q*2.2+1.)-.5),m2=abs(n3(q*3.6+7.)-.5);diffuseColor.rgb=mix(diffuseColor.rgb,pale,max(smoothstep(.034,.008,m1),smoothstep(.022,.004,m2)*.7)*.75);',
+}
 
 interface Form {
   spec: StoneSpec; h: number; rx: number; rz: number; p: number; rot: number; g: boolean
@@ -139,7 +149,7 @@ export class Cairn3D {
   }
 
   // ------------------------------------------------------------- materials
-  private rock(color: string, seed: number, vein: boolean) {
+  private rock(color: string, seed: number, pattern: Pattern) {
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.84 })
     m.onBeforeCompile = (s: any) => {
       s.uniforms.uS = { value: seed }
@@ -149,11 +159,11 @@ export class Cairn3D {
         .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 q=vO+uS*3.7;float br=n3(q*2.1)*.6+n3(q*5.)*.4;float sp=n3(q*42.);float fl=n3(q*23.+9.);
   diffuseColor.rgb*=.74+.5*br;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.9,.86),smoothstep(.8,.92,sp)*.5);diffuseColor.rgb*=1.-smoothstep(.76,.9,fl)*.4;
-  ${vein ? 'float vv=abs(vO.y*1.3+vO.x*.34+(n3(q*2.6)-.5)*.34-.02);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.9,.84),smoothstep(.034,.012,vv)*.8);' : ''}`)
+  vec3 pale=mix(vec3(.95,.9,.84),vec3(.3,.2,.2),step(.6,dot(diffuse,vec3(.3333))));${PAINT[pattern]}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   float hb=n3(q*9.)*.02+n3(q*30.)*.006;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hb)*r1+dFdy(hb)*r2);normal=normalize(abs(dt)*normal-gr*.9);`)
     }
-    m.customProgramCacheKey = () => 'rock' + vein
+    m.customProgramCacheKey = () => 'rock' + pattern
     return m
   }
 
@@ -236,8 +246,8 @@ export class Cairn3D {
   }
 
   private mesh(f: Form) {
-    const spec = f.spec
-    const m = new THREE.Mesh(this.geo(f), f.g ? this.gemMat() : this.rock(SHAPE[spec.kind].c, rnd(spec.id + 0.7) * 9, rnd(spec.id + 0.8) > 0.6))
+    const spec = f.spec, look = lookOf(spec.id)
+    const m = new THREE.Mesh(this.geo(f), f.g ? this.gemMat() : this.rock(look.color, rnd(spec.id + 0.7) * 9, look.pattern))
     m.castShadow = m.receiveShadow = true
     m.rotation.y = f.rot
     m.userData = { f, spec, h: f.h, gem: f.g }
@@ -461,9 +471,9 @@ export class Cairn3D {
     }
     if (hit) {
       const spec = hit.object.userData.spec as StoneSpec
-      if (spec.kind !== 'gem' && spec.kind !== 'grey') {
+      if (spec.kind !== 'gem') {
         const mat = (hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial
-        mat.emissive.set(EX[spec.kind].color)
+        mat.emissive.set(lookOf(spec.id).color)
         mat.emissiveIntensity = 0.55
       }
       this.o.onTap(spec)
