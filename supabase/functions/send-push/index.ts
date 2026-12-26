@@ -44,7 +44,8 @@ Deno.serve(async (req) => {
         { endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
         // The lock screen shows the message only. No exercise numbers are ever put in a push.
         JSON.stringify({ title: r.title, body: r.body, url: r.url, tag: `ss-${r.log_id}` }),
-        { TTL: 60 * 60 * 3, urgency: 'normal' },
+        // 'normal' lets Android hold a message back while the phone is asleep, and these are timed reminders
+        { TTL: 60 * 60 * 3, urgency: 'high' },
       )
       await sb.rpc('mark_notification', { p_log_id: r.log_id, p_ok: true, p_sub_id: r.sub_id })
       sent++

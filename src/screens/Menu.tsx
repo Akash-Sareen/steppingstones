@@ -7,7 +7,7 @@ import { InstallSteps } from './Onboarding'
 import { BodyPage, CalorieSettingsPage, EntriesPage, HeightPage, StridePage, UnitsPage, WeighPage } from './Body'
 import { WALK_UNITS, weightText } from '../lib/units'
 import { addDays, deviceTimeZone, formatDay } from '../lib/dates'
-import { disablePush, enablePush, pushBlocker } from '../lib/push'
+import { currentSubscription, disablePush, enablePush, pushBlocker } from '../lib/push'
 import { setTheme, THEME_IDS, THEMES, useTheme } from '../lib/theme'
 import type { MessageType, Status, Tone } from '../types'
 import { useApp } from '../store'
@@ -24,8 +24,8 @@ export function Menu({ onClose }: { onClose: () => void }) {
   const { status, gems, body } = useApp()
   const { picked } = useTheme()
   const [page, setPage] = useState<Page>('menu')
+  const pushOn = usePushOn(status)
   if (!status?.profile) return null
-  const pushOn = isPushOn(status)
   const time = status.schedule[0]?.time.slice(0, 5) ?? '18:00'
   const latest = body.weights.at(-1)
 
@@ -64,7 +64,16 @@ export function Menu({ onClose }: { onClose: () => void }) {
   )
 }
 
-const isPushOn = (s: Status) => s.push_devices > 0 && 'Notification' in window && Notification.permission === 'granted'
+/** Is this phone registered? The server only knows how many devices there are, so the browser has to say. */
+function usePushOn(s: Status | null): boolean {
+  const [here, setHere] = useState(false)
+  useEffect(() => {
+    let live = true
+    currentSubscription().then((sub) => { if (live) setHere(!!sub) }).catch(() => {})
+    return () => { live = false }
+  }, [s])
+  return here && !!s && s.push_devices > 0 && Notification.permission === 'granted'
+}
 
 /** Run a change, say what went wrong if it did. */
 function useRun() {
@@ -174,6 +183,7 @@ function RemindersPage() {
   const [busy, setBusy] = useState(false)
   const [more, setMore] = useState(false)
   const [perDay, setPerDay] = useState(false)
+  const pushOn = usePushOn(status)
   if (!status) return null
   const prefs = status.prefs
   const blocker = pushBlocker()
@@ -201,7 +211,7 @@ function RemindersPage() {
       {!blocker && (
         <div className="setting">
           <span className="grow">Reminders on this phone</span>
-          <Switch on={isPushOn(status)} disabled={busy} label="Reminders on this phone" set={(v) => void toggle(v)} />
+          <Switch on={pushOn} disabled={busy} label="Reminders on this phone" set={(v) => void toggle(v)} />
         </div>
       )}
       <div className="setting">
