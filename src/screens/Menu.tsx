@@ -8,6 +8,7 @@ import { BodyPage, CalorieSettingsPage, EntriesPage, HeightPage, StridePage, Uni
 import { WALK_UNITS, weightText } from '../lib/units'
 import { addDays, deviceTimeZone, formatDay } from '../lib/dates'
 import { currentSubscription, disablePush, enablePush, pushBlocker } from '../lib/push'
+import { playSound, setSoundsOn, soundsOn } from '../lib/sounds'
 import { setTheme, THEME_IDS, THEMES, useTheme } from '../lib/theme'
 import type { MessageType, Status, Tone } from '../types'
 import { useApp } from '../store'
@@ -183,6 +184,7 @@ function RemindersPage() {
   const [busy, setBusy] = useState(false)
   const [more, setMore] = useState(false)
   const [perDay, setPerDay] = useState(false)
+  const [sounds, setSounds] = useState(soundsOn)
   const pushOn = usePushOn(status)
   if (!status) return null
   const prefs = status.prefs
@@ -233,6 +235,13 @@ function RemindersPage() {
                 set={(v) => void save(() => api.savePrefs({ types_on: v ? [...prefs.types_on, t.id] : prefs.types_on.filter((x) => x !== t.id) }))} />
             </div>
           ))}
+          <div className="setting plain">
+            <span className="grow">Sounds while the app is open</span>
+            <Switch on={sounds} label="Sounds while the app is open" set={(v) => {
+              setSounds(v); setSoundsOn(v)
+              if (v) { playSound('reminder'); window.setTimeout(() => playSound('nudge'), 1500) } // hear both
+            }} />
+          </div>
           <div className="setting plain quiet">
             <span className="grow">Quiet hours</span>
             <TimeInput value={prefs.quiet_start} label="Quiet hours start" onSave={(v) => { if (v) void save(() => api.savePrefs({ quiet_start: v })) }} />

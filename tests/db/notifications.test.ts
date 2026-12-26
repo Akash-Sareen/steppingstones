@@ -36,7 +36,9 @@ describe('workout-time message', () => {
     const first = await plan('2026-03-02T07:31:00Z')
     expect(first).toHaveLength(1)
     expect(first[0].endpoint).toBe(`https://push.example/${A}`)
-    expect(first[0].title).toBe('SteppingStones')
+    expect(first[0].title).toMatch(/\p{Extended_Pictographic}/u)
+    expect(first[0].title).not.toMatch(/\{\w+\}/)
+    expect(first[0].type).toBe('workout')
     expect(first[0].url).toBe('/?log=1')
     expect(first[0].body).not.toMatch(/\{\w+\}/) // every placeholder is filled
     expect(await plan('2026-03-02T07:36:00Z')).toHaveLength(0)
@@ -227,7 +229,7 @@ describe('daily limit and nudges', () => {
     expect((await h.rpc('nudge', A)).ok).toBe(true)
     expect(await plan('2026-03-02T23:05:00Z')).toHaveLength(0)
     await h.now('2026-03-03T07:05:00Z')
-    expect((await plan('2026-03-03T07:05:00Z')).filter((r) => /Asha|friend|nudge/i.test(r.body))).toHaveLength(1)
+    expect((await plan('2026-03-03T07:05:00Z')).filter((r) => r.type === 'nudge' && r.title.includes('Asha'))).toHaveLength(1)
   })
 
   it('names the friend who nudged', async () => {
@@ -237,7 +239,8 @@ describe('daily limit and nudges', () => {
     await h.as(B)
     await h.rpc('nudge', A)
     const out = await plan('2026-03-02T09:05:00Z')
-    expect(out[0].body).toContain('Asha')
+    expect(out[0].title).toContain('Asha')
+    expect(out[0].type).toBe('nudge')
   })
 })
 
@@ -258,5 +261,45 @@ describe('devices', () => {
     await h.as(A)
     await h.rpc('remove_push_subscription', `https://push.example/${A}`)
     expect(await plan('2026-03-02T07:31:00Z')).toHaveLength(0)
+  })
+})
+
+describe('message list', () => {
+  const NEED = { workout: 15, done: 4, rest: 4, risk: 6, gem: 4, nudge: 6, weekly: 3, weekly_top: 2 }
+
+  it('has enough of every type in every tone, each with one title and known placeholders', async () => {
+    await h.admin()
+    const all = await h.q<any>('select * from message_templates')
+    for (const [type, n] of Object.entries(NEED)) for (const tone of ['friendly', 'cheeky', 'coach']) {
+      const set = all.filter((m) => m.type === type && m.tone === tone)
+      expect(set.length, `${type} ${tone}`).toBeGreaterThanOrEqual(n)
+      // someone on day 0 must still have something to receive
+      expect(set.some((m) => m.min_streak === 0), `${type} ${tone}`).toBe(true)
+    }
+    for (const m of all) {
+      const whole = `${m.title ?? ''} ${m.text}`
+      expect(!!m.title, whole).toBe(!m.type.startsWith('weekly'))
+      expect(whole).toMatch(/\p{Extended_Pictographic}/u)
+      const allowed = m.type === 'nudge' ? ['friend'] : m.type.startsWith('weekly') ? ['rank', 'gap'] : ['name', 'streak', 'next', 'gems']
+      for (const [, k] of whole.matchAll(/\{(\w+)\}/g)) expect(allowed, whole).toContain(k)
+      if (m.type === 'nudge') expect(m.title).toContain('{friend}')
+      if (/\{streak\} days/.test(whole)) expect(m.min_streak, whole).toBeGreaterThanOrEqual(2)
+      expect(whole).not.toMatch(/calorie|fat|\bslim|\bdiet|guilt|lazy|ashamed/i)
+    }
+    expect(new Set(all.map((m) => `${m.title}|${m.text}`)).size).toBe(all.length)
+  })
+
+  it('never talks about a streak someone does not have yet', async () => {
+    await h.admin()
+    const seen = new Set<string>()
+    for (let i = 0; i < 60; i++) seen.add((await h.one<any>(`select title || ' ' || text t from internal.pick_template($1, 'workout', 'cheeky', date '2026-03-02', 0)`, [A])).t)
+    expect(seen.size).toBeGreaterThan(5)
+    for (const t of seen) expect(t).not.toMatch(/\{streak\}/)
+  })
+
+  it('keeps the title with the message in the log', async () => {
+    const out = await plan('2026-03-02T07:31:00Z')
+    await h.admin()
+    expect(await h.one<any>('select title, body from notification_log')).toEqual({ title: out[0].title, body: out[0].body })
   })
 })

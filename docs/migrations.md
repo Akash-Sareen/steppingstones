@@ -29,9 +29,10 @@ The CLI records what it has applied in `supabase_migrations.schema_migrations` i
 | `0003_social.sql` | Friends, invites, weekly board, nudges |
 | `0004_notifications.sql` | Which reminders are due, and their results |
 | `0005_account.sql` | Data download and account deletion |
-| `0006_content.sql` | Exercise points and the reminder messages |
+| `0006_content.sql` | Exercise points and the first reminder messages |
 | `0007_keepalive.sql` | The small function behind the daily ping |
 | `0008_body.sql` | Units, height, weight and calorie settings |
+| `0009_messages.sql` | New reminder messages, each with its own title |
 
 `supabase/schedule.sql` is not a migration. It holds a secret when it is run, so it is run once by hand in the SQL Editor. See [Setup](setup.md#6-turn-on-the-scheduled-jobs).
 
@@ -39,7 +40,7 @@ The CLI records what it has applied in `supabase_migrations.schema_migrations` i
 
 ```mermaid
 flowchart LR
-  write["Add 0009_name.sql"] --> tests["npm test<br/>applies all files to PGlite"]
+  write["Add 0010_name.sql"] --> tests["npm test<br/>applies all files to PGlite"]
   tests --> pr["Pull request<br/>tests run again"]
   pr --> merge["Merge to master"]
   merge --> push["supabase db push"]
@@ -49,7 +50,7 @@ flowchart LR
 
 ## Adding a migration
 
-1. Create the next number by hand, such as `supabase/migrations/0009_goals.sql`. `supabase migration new` names files by timestamp, which does not match the numbers used here.
+1. Create the next number by hand, such as `supabase/migrations/0010_goals.sql`. `supabase migration new` names files by timestamp, which does not match the numbers used here.
 2. Write the SQL.
 3. Add a test in `tests/db/`.
 4. Run `npm test`.

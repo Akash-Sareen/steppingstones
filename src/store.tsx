@@ -5,6 +5,7 @@ import { deviceTimeZone, localDate } from './lib/dates'
 import { dayPoints } from './lib/scoring'
 import { dequeue, enqueue, isNetworkError, queued } from './lib/queue'
 import { syncPush } from './lib/push'
+import { playSound, soundsOn } from './lib/sounds'
 import { emptyBody, toKm, walkText, walkUnit, WALK_UNITS, type WalkUnit } from './lib/units'
 import type { Board, Body, ExerciseId, ExerciseInfo, SessionInfo, SetRow, Status } from './types'
 import { EX } from './lib/exercises'
@@ -208,7 +209,11 @@ export function Provider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const open = () => setTab('today')
     if (new URLSearchParams(location.search).get('log')) { open(); history.replaceState(null, '', location.pathname) }
-    const onMsg = (e: MessageEvent) => { if (e.data?.type === 'open-log') open() }
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === 'open-log') open()
+      // a push arrived while the app is in view: play our own sound, and tell the service worker if we did
+      if (e.data?.type === 'push') e.ports[0]?.postMessage(!document.hidden && soundsOn() && playSound(e.data.kind))
+    }
     navigator.serviceWorker?.addEventListener('message', onMsg)
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
   }, [])

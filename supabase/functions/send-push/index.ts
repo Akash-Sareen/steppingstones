@@ -21,7 +21,7 @@ function same(a: string, b: string) {
 
 type Row = {
   log_id: number; user_id: string; sub_id: string; endpoint: string
-  p256dh: string; auth: string; title: string; body: string; url: string
+  p256dh: string; auth: string; type?: string; title: string; body: string; url: string
 }
 
 Deno.serve(async (req) => {
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
         // The lock screen shows the message only. No exercise numbers are ever put in a push.
-        JSON.stringify({ title: r.title, body: r.body, url: r.url, tag: `ss-${r.log_id}` }),
+        JSON.stringify({ title: r.title, body: r.body, url: r.url, tag: `ss-${r.log_id}`, kind: r.type }),
         // 'normal' lets Android hold a message back while the phone is asleep, and these are timed reminders
         { TTL: 60 * 60 * 3, urgency: 'high' },
       )

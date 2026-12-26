@@ -194,6 +194,7 @@ erDiagram
     int template_id
     date local_date
     text status "pending, sent, failed"
+    text title
     text body
     timestamptz sent_at
   }
@@ -201,7 +202,9 @@ erDiagram
     int id PK
     text type
     text tone
+    text title
     text text
+    int min_streak "shortest streak it suits"
   }
 ```
 

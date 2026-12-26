@@ -57,17 +57,33 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.match(req).then((hit) => hit ?? fetch(req)))
 })
 
+/** Asks the open app to play its sound. False if it is closed, hidden, muted or slow to answer. */
+async function playedInApp(kind) {
+  try {
+    const open = (await self.clients.matchAll({ type: 'window' })).find((c) => c.visibilityState === 'visible')
+    if (!open) return false
+    return await new Promise((done) => {
+      const ch = new MessageChannel()
+      ch.port1.onmessage = (e) => done(e.data === true)
+      setTimeout(() => done(false), 400)
+      open.postMessage({ type: 'push', kind }, [ch.port2])
+    })
+  } catch { return false }
+}
+
 self.addEventListener('push', (e) => {
   let d = {}
   try { d = e.data ? e.data.json() : {} } catch { d = { title: 'SteppingStones', body: e.data ? e.data.text() : '' } }
   e.waitUntil(
-    self.registration.showNotification(d.title || 'SteppingStones', {
+    // only the app itself can play our sounds, so if it is open and did, the notification stays quiet
+    playedInApp(d.kind === 'nudge' ? 'nudge' : 'reminder').then((played) => self.registration.showNotification(d.title || 'SteppingStones', {
       body: d.body || '',
       tag: d.tag,
+      silent: played,
       icon: '/icons/icon-192.png',
       badge: '/icons/badge.png',
       data: { url: d.url || '/?log=1' },
-    }),
+    })),
   )
 })
 
