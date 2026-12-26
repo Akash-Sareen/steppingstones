@@ -1,0 +1,35 @@
+# GitHub Pages site. Settings, Pages, Deploy from a branch, master, /docs.
+title: SteppingStones
+description: How the SteppingStones fitness streak app works, and how to run it.
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+url: https://akash-sareen.github.io
+baseurl: /steppingstones
+
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-seo-tag
+
+search_enabled: true
+heading_anchors: true
+color_scheme: stones
+
+aux_links:
+  Open the app:
+    - https://app.steppingstones.workers.dev
+  Source on GitHub:
+    - https://github.com/Akash-Sareen/steppingstones
+aux_links_new_tab: true
+
+mermaid:
+  version: "11.4.1"
+
+footer_content: 'Built by <a href="https://akash-sareen.vercel.app/">Akash Sareen</a>.'
+
+callouts:
+  warning:
+    title: Careful
+    color: red
+  note:
+    title: Note
+    color: yellow

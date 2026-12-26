@@ -2,6 +2,8 @@
 
 You create four free accounts, paste a few values, and push to GitHub. Allow about an hour. Nothing here costs money. If any page asks for a card, stop and check you picked the free plan.
 
+The [documentation site](https://akash-sareen.github.io/steppingstones/) explains each part and every setting.
+
 Keep a scratch note open. You will collect these values as you go:
 
 | Name | Where it comes from | Where it goes |
@@ -55,7 +57,7 @@ The first command prints a public and a private VAPID key. The second prints a r
 npm install -g supabase     # or: brew install supabase/tap/supabase
 supabase login
 supabase link --project-ref YOUR-PROJECT-REF
-supabase db push            # applies the 7 migrations
+supabase db push            # applies all the migrations
 ```
 
 Then give the push function its secrets (the private key goes here and nowhere else):
@@ -115,7 +117,7 @@ select * from cron.job_run_details order by start_time desc limit 10;
 
 1. **Android**: open the app address in Chrome, sign in, then menu, **Install app**.
 2. **iPhone**: open it in Safari, **Share, Add to Home Screen**, then open it from the Home Screen and sign in there.
-3. In Me, turn on **Reminders on this phone**. Allow the permission.
+3. In the menu, under Reminders, turn on **Reminders on this phone**. Allow the permission.
 4. Log a set. Then check a reminder arrives: set your workout time two or three minutes ahead, or look at **Edge Functions, send-push, Logs** in Supabase to see each run.
 5. If iPhone sign-in from the Home Screen app fails, tell me what the screen shows. This is the one flow I could not test.
 
@@ -131,7 +133,7 @@ Backups are only real if a restore works.
 ## Day-to-day
 
 - Push to `main` and GitHub tests, migrates the database, redeploys the function and the app.
-- Gem and streak rules are in `supabase/migrations/0002_rules.sql`. Message wording is in `0006_content.sql`. To change a rule, add a new migration file (`0008_...sql`) rather than editing an old one.
+- Gem and streak rules are in `supabase/migrations/0002_rules.sql`. Message wording is in `0006_content.sql`. To change a rule, add a new migration file with the next number (`0009_...sql`) rather than editing an old one.
 - To invite friends: Friends, **Invite a friend** shares a link and a 6 character code that lasts 7 days.
 
 ## If something goes wrong

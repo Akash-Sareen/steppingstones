@@ -1,0 +1,6 @@
+// Diagrams keep a readable size and scroll sideways on a phone.
+pre > code.language-mermaid { display: block; max-width: 100%; overflow-x: auto; }
+.language-mermaid svg { display: block; margin: 0 auto; }
+@media (max-width: 50rem) { .language-mermaid svg { min-width: 34rem; } }
+
+.site-nav .nav-list .nav-list-item .nav-list-link.active { background-image: linear-gradient(-90deg, #f3dccd 0%, rgba(243, 220, 205, .8) 80%, transparent 100%); }

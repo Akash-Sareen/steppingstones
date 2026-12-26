@@ -4,6 +4,8 @@ A fitness streak app you install from the browser (a PWA). Log walking, push-ups
 
 It runs for free: Supabase (database, sign-in, one Edge Function, scheduled jobs), Cloudflare (hosting), GitHub (builds and backups).
 
+**Documentation:** [akash-sareen.github.io/steppingstones](https://akash-sareen.github.io/steppingstones/) covers the architecture, user flow, API, database, setup and contributing.
+
 ## Try it now, with no accounts
 
 ```bash
@@ -23,7 +25,7 @@ Follow [SETUP.md](SETUP.md). It covers creating the Supabase, Google Cloud, Clou
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type-check, then build into `dist/` |
-| `npm test` | 66 tests: the rules in a real Postgres (PGlite), the TypeScript copy of the rules, UI helpers |
+| `npm test` | 83 tests: the rules in a real Postgres (PGlite), the TypeScript copy of the rules, UI helpers |
 | `npm run typecheck` | TypeScript only |
 | `npm run gen:vapid` | New VAPID key pair for push |
 | `npm run gen:icons` | Redraw the app icons (needs Python and Pillow) |
@@ -46,9 +48,10 @@ src/                app code (React, TypeScript)
   screens/          Onboarding, Today, Friends, Progress, Menu
 public/             service worker, manifest, icons, security headers
 supabase/
-  migrations/       schema, rules, social, notifications, account, content
+  migrations/       schema, rules, social, notifications, account, content, body
   functions/        send-push (Deno)
   schedule.sql      one-time script for the cron jobs
+docs/               the documentation site (GitHub Pages)
 tests/              db tests (PGlite), engine and UI helper tests
 .github/workflows/  deploy, daily keep-alive, weekly encrypted backup
 ```
