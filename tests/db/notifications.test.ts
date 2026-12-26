@@ -283,6 +283,7 @@ describe('message list', () => {
       const allowed = m.type === 'nudge' ? ['friend'] : m.type.startsWith('weekly') ? ['rank', 'gap'] : ['name', 'streak', 'next', 'gems']
       for (const [, k] of whole.matchAll(/\{(\w+)\}/g)) expect(allowed, whole).toContain(k)
       if (m.type === 'nudge') expect(m.title).toContain('{friend}')
+      if (m.type === 'weekly') for (const k of ['{rank}', '{gap}']) expect(m.text).toContain(k)
       if (/\{streak\} days/.test(whole)) expect(m.min_streak, whole).toBeGreaterThanOrEqual(2)
       expect(whole).not.toMatch(/calorie|fat|\bslim|\bdiet|guilt|lazy|ashamed/i)
     }

@@ -151,15 +151,15 @@ insert into public.message_templates (type, tone, title, text, min_streak) value
 ('nudge', 'coach', '🔥 {friend} turned up the heat', 'Match it. One set.', 0),
 -- weekly, friendly
 ('weekly', 'friendly', null, '🏅 Last week: {rank}, {gap} points from the top.', 0),
-('weekly', 'friendly', null, '✨ You came {rank} last week. New week, clean board.', 0),
+('weekly', 'friendly', null, '✨ You came {rank} last week, {gap} points off the top. New week, clean board.', 0),
 ('weekly', 'friendly', null, '🙂 {rank} last week, with {gap} points to find.', 0),
 -- weekly, cheeky
 ('weekly', 'cheeky', null, '🍿 Last week: {rank}, {gap} points off the top. The sequel starts now.', 0),
 ('weekly', 'cheeky', null, '👟 {rank} last week. {gap} points is nothing a few walks can''t fix.', 0),
-('weekly', 'cheeky', null, '😏 You came {rank}. The leader is getting comfortable.', 0),
+('weekly', 'cheeky', null, '😏 You came {rank}, {gap} points back. The leader is getting comfortable.', 0),
 -- weekly, coach
 ('weekly', 'coach', null, '📊 Last week: {rank}, {gap} points back. Close it.', 0),
-('weekly', 'coach', null, '🎯 {rank} last week. Win Monday first.', 0),
+('weekly', 'coach', null, '🎯 {rank} last week, {gap} points back. Win Monday first.', 0),
 ('weekly', 'coach', null, '🗓️ Finished {rank}. Gap: {gap} points. Plan three strong days.', 0),
 -- weekly_top, friendly
 ('weekly_top', 'friendly', null, '👑 You won last week. Congratulations!', 0),
